@@ -1,0 +1,180 @@
+# Every pull request: all fast suites beside each other, the committed certificates, and a search for secrets.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Folders that may not be there, and what this change touched.
+  here:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      agents: ${{ steps.look.outputs.agents }}
+      infra: ${{ steps.look.outputs.infra }}
+      site: ${{ steps.look.outputs.site }}
+      spec: ${{ steps.look.outputs.spec }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: look
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          for folder in agents infra site; do
+            if [[ -d $folder ]]; then echo "$folder=true"; else echo "$folder=false"; fi
+          done >>"$GITHUB_OUTPUT"
+          # The model needs minutes, so it runs here when it was changed, and every night. An unknown start counts as changed.
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null && git diff --quiet "$BEFORE" HEAD -- spec; then echo spec=false; else echo spec=true; fi >>"$GITHUB_OUTPUT"
+
+  suite:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [monolith, appetite, prover, proof, system, lambda]
+    name: ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Every `docker build` of these two goes to this builder and finds the layers there. The others build one image from
+      # another that lies on this machine, which such a builder cannot see.
+      - if: matrix.suite == 'monolith' || matrix.suite == 'appetite'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: default-load=true
+      - if: matrix.suite == 'monolith'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: monolith/Dockerfile
+          build-args: |
+            WITHOUT=
+          cache-from: type=gha,scope=monolith-test
+          cache-to: type=gha,scope=monolith-test,mode=max
+      - if: matrix.suite == 'appetite'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: appetite
+          target: test
+          cache-from: type=gha,scope=appetite-test
+          cache-to: type=gha,scope=appetite-test,mode=max
+      - run: ./underpin test ${{ matrix.suite }}
+
+  # The certificates in reports/ are made again from the code of this change and have to say the same.
+  certificates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./underpin prove certificates
+
+  # From an empty machine to a running system, twice; one dollar in one rule; and nothing left afterwards.
+  system-runs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./underpin up >/dev/null
+      - run: ./underpin up >/dev/null
+      - run: ./underpin break
+      - run: ./underpin switch harbor larkmoor
+      - run: ./underpin back harbor larkmoor
+      - run: ./underpin down
+      - name: Nothing is left
+        run: |
+          left=$(docker ps -aq --filter name=underpin; docker volume ls -q --filter name=underpin; docker network ls -q --filter name=underpin; docker images -q 'underpin-*')
+          [[ -z $left ]] || { echo "left over: $left"; exit 1; }
+
+  model:
+    needs: here
+    if: needs.here.outputs.spec == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: spec/check.sh --container
+
+  agents:
+    needs: here
+    if: needs.here.outputs.agents == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: agents/script/test
+
+  infra:
+    needs: here
+    if: needs.here.outputs.infra == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: "4.1.0"
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "~1.17.0"
+          terraform_wrapper: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: infra/.cache
+          key: infra-${{ hashFiles('infra/terraform/.terraform.lock.hcl', 'infra/test/shared.rb') }}
+      - run: infra/run fast
+
+  site:
+    needs: here
+    if: needs.here.outputs.site == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # The whole history, not only what is there now.
+      - run: docker run --rm --volume "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git --no-banner --redact /repo

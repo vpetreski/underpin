@@ -1,0 +1,122 @@
+# What takes too long for every pull request: the whole move under load, every control taken away once, many more random
+# rulebooks, every model of the switch, and the chart on a cluster.
+name: nightly
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nightly
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  drill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Four processors for everything, so fewer new businesses a second than on a laptop. The bound needs as many comparisons as ever.
+      - run: ./underpin drill
+        env:
+          RATE: "10"
+      - if: always()
+        run: ./underpin down
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: drill
+          path: |
+            reports/results.json
+            reports/drill.json
+          retention-days: 30
+
+  # A control that can go without a red test is not a control.
+  broken-monolith:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BREAK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: monolith/script/test
+
+  broken-agents:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BREAK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: hashFiles('agents/script/test') != ''
+        run: agents/script/test
+
+  prover:
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [broken, fuzz]
+    name: prover ${{ matrix.task }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: prover
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: "4.1.0"
+      # Another seed every night; the log names it, so that a failure can be repeated.
+      - run: |
+          export PAIRS_SEED=$GITHUB_RUN_NUMBER
+          echo "seed $PAIRS_SEED"
+          rake "$TASK"
+        env:
+          TASK: ${{ matrix.task }}
+
+  # Ten times as many random applicants as in a pull request, also with a new seed.
+  applicants:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: APPLICANT_SEED=$GITHUB_RUN_NUMBER APPLICANTS=2000000 appetite/test/run.sh
+
+  models:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: spec/check.sh --container
+
+  cluster:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: here
+        run: if [[ -x infra/run ]]; then echo infra=true; else echo infra=false; fi >>"$GITHUB_OUTPUT"
+      - if: steps.here.outputs.infra == 'true'
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: "4.1.0"
+      - if: steps.here.outputs.infra == 'true'
+        run: infra/run kind
