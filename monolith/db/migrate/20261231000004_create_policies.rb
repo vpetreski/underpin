@@ -24,6 +24,7 @@ class CreatePolicies < ActiveRecord::Migration[8.1]
       t.timestamps
       t.index %i[tenant_id application_id], unique: true
       t.index %i[tenant_id quote_id], unique: true
+      t.index %i[tenant_id updated_at], where: "status = 'bound'", name: "index_policies_not_issued"
       t.check_constraint "status = 'bound' or (status = 'issued' and policy_number is not null)", name: "policies_status"
     end
     tenant_reference :policies, :applications, :application_id

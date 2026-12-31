@@ -38,7 +38,17 @@ module Access
         raise StillOpen, "a transaction is open" if current
       end
 
-      def each_tenant_id(&) = Tenant.order(:id).pluck(:id).each(&)
+      # For the jobs. What goes wrong for one agency does not stop the others, and the job still fails in the end.
+      def each_tenant_id
+        first = nil
+        Tenant.order(:id).pluck(:id).each do |tenant_id|
+          yield tenant_id
+        rescue StandardError => e
+          Rails.logger.error("tenant #{tenant_id}: #{e.class} at #{e.backtrace&.first}")
+          first ||= e
+        end
+        raise first if first
+      end
 
       private
 
