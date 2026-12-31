@@ -1,0 +1,19 @@
+# 0004 The lever remembers what was proved
+
+**Status:** accepted, December 2026
+
+## Context
+
+The first design checked the proof at the moment of the step. Our [model](../../spec) of the switch found the hole before the code was finished: after the step, a new version of the service or of the rules changes answers, and no proof is asked for.
+
+## Decision
+
+A step stores the rulebook and the evaluator that were proved next to the state of the lever. Every request names the rulebook. Every answer names the evaluator, and an answer from another one counts as a failure. New code or new rules change nothing until the lever moves again.
+
+## What else was possible
+
+**Check in the deployment pipeline.** Simpler, and good to have as well. But a pipeline can be passed by, and it knows nothing of a service that somebody rolled back by hand.
+
+## What it costs
+
+A new version of the evaluator sends its carriers to the old method until it has its own proof and its own comparison. So the version before has to keep running until the lever has moved. That is one more thing to remember on release day, and the [runbook](../runbooks/the-move.md) says it.
