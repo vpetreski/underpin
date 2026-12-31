@@ -1,9 +1,9 @@
 {
   "equal": true,
-  "checked_at": "2026-12-31T17:02:11Z",
+  "checked_at": "2026-12-31T19:25:20Z",
   "prover": "edb6e47d3d98ed792099d97ef9bdd1cd5e9f8caf1e931827a501ec719a891402",
   "schema": "e03f786b3dd00fea04dc8b9ed2b68652636d1a69e7da1d4bfdece5a311f124e4",
-  "legacy_source": "bd4a714502a6541a86c2a8d5982a3b6393e709cea2e80cbd3bf7948df427a85d",
+  "legacy_source": "12515d18692ab07541fd1c8b0979fbe83fea77fb4087a56e58d09773074efb4e",
   "evaluator_source": "c5cf942977b5ea13bc6cffb172026d8c91936040a7afbdc9d60b4100416aa080",
   "rulebook": "ee74e1efd0b11d994e1ae86e00d8a94c07277391aeff769632e30f38875dd8a2",
   "summary": [],

@@ -103,6 +103,14 @@ class FactsTest < Minitest::Test
     refused(:founded_on, founded_on: "2020-01-01")
   end
 
+  def test_an_age_outside_the_domain_names_the_answer_it_comes_from
+    long_ago = Date.new(1500, 1, 1)
+    refused(:founded_on, founded_on: long_ago)
+    refused(:owned_since, owned_since: long_ago)
+    refused(:year_built, year_built: 1500)
+    refused(:systems_updated_on, systems_updated_on: long_ago)
+  end
+
   def test_a_class_code_that_is_not_listed_is_unknown
     assert_equal "2017-454110", derive(class_code: "2017-454110").class_code
     assert_equal "unknown", derive(class_code: "2022-454110").class_code

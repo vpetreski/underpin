@@ -9,6 +9,9 @@ module Appetite
   class Facts < Data.define(*Fields::DOMAIN.keys)
     def [](field) = public_send(field)
 
+    # Which answer an age comes from.
+    ANSWER_BEHIND = { years_in_business: :founded_on, years_owned: :owned_since, building_age: :year_built, systems_age: :systems_updated_on }.freeze
+
     # The applicant contradicts itself or is outside the declared domain. Names the field, never the value.
     class Invalid < ArgumentError
       attr_reader :field
@@ -77,7 +80,7 @@ module Appetite
           value = facts[field]
           next if value.nil? && Fields::OPTIONAL.key?(field)
           raise Invalid.new(field, "is missing") if value.nil?
-          raise Invalid.new(field, "is outside the declared domain") unless inside?(allowed, value)
+          raise Invalid.new(ANSWER_BEHIND.fetch(field, field), "is outside the declared domain") unless inside?(allowed, value)
         end
         new(**facts)
       end
