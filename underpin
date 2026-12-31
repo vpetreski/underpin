@@ -10,7 +10,7 @@
 #   ./underpin back   [AGENCY] [CARRIER]   one step back, always possible
 #   ./underpin break                       changes one dollar in one rule and shows what the lever says
 #   ./underpin drill                       the whole move under load, with faults and a step back, in an empty database
-#   ./underpin infra                       Terraform and the chart on a cluster in Docker. This one also needs Ruby, Terraform, Helm, kind and kubectl
+#   ./underpin infra                       Terraform and the chart on a cluster in Docker. This one also needs Ruby, Terraform, kind and kubectl
 #   ./underpin down                        removes everything this script made
 #
 #   WEB_PORT=7601 APPETITE_PORT=7610 ./underpin up    other ports than 7501 and 7510; remembered until down
@@ -245,7 +245,7 @@ break_it() {
 infra() {
   local tool code=0
   [[ -x infra/run ]] || stop "There is no folder infra/ here."
-  for tool in ruby terraform helm kind kubectl; do command -v "$tool" >/dev/null || stop "$tool is missing. It is needed for ./underpin infra only."; done
+  for tool in ruby terraform kind kubectl; do command -v "$tool" >/dev/null || stop "$tool is missing. It is needed for ./underpin infra only."; done
   infra/run fast >.underpin/logs/infra-fast.json || code=1
   infra/run kind >.underpin/logs/infra-kind.json || code=1
   ruby system/infra.rb .underpin/logs/infra-fast.json .underpin/logs/infra-kind.json | record "./underpin infra"
