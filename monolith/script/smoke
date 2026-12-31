@@ -39,11 +39,12 @@ end
 ROOT = File.expand_path("../..", __dir__)
 
 ENV.update("RAILS_ENV" => "production", "ASSUME_SSL" => "0", "SECRET_KEY_BASE" => SecureRandom.hex(64), "APPETITE_URL" => APPETITE,
-           "TOKEN_SIGNING_KEY" => OpenSSL::PKey::EC.generate("prime256v1").to_pem, "PORT" => PORT)
+           "PORT" => PORT)
+only_web = { "TOKEN_SIGNING_KEY" => OpenSSL::PKey::EC.generate("prime256v1").to_pem }
 
 seeded = IO.popen({ "DATABASE_USER" => "underpin_owner", "DATABASE_PASSWORD" => ENV.fetch("OWNER_PASSWORD") }, ["bin/rails", "db:seed"], &:read)
 harbor = JSON.parse(seeded.lines.find { |line| line.include?('"harbor"') } || fail!("no seeds: #{seeded}"))
-children = { web: ["bin/rails", "server", "-b", "127.0.0.1"], jobs: ["bin/jobs"], appetite: ["puma", "-b", "tcp://127.0.0.1:7510", "-t", "2:4", "#{ROOT}/appetite/config.ru"] }.map { |name, command| spawn(*command, out: "tmp/smoke-#{name}.log", err: %i[child out]) }
+children = { web: ["bin/rails", "server", "-b", "127.0.0.1"], jobs: ["bin/jobs"], appetite: ["puma", "-b", "tcp://127.0.0.1:7510", "-t", "2:4", "#{ROOT}/appetite/config.ru"] }.map { |name, command| spawn(name == :web ? only_web : {}, *command, out: "tmp/smoke-#{name}.log", err: %i[child out]) }
 at_exit { children.each { |pid| Process.kill("TERM", pid) } }
 eventually("the server") { ask("Get", "/up").code == "200" rescue false }
 eventually("the appetite service") { Net::HTTP.get_response(URI("#{APPETITE}/readyz")).code == "200" rescue false }
