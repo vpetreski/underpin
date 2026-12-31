@@ -1,0 +1,6 @@
+{ "pass": true, "command": "spec/check.sh EvaluatorNotCompared", "at": "2026-12-31T19:19:38Z",
+  "model": "EvaluatorNotCompared", "meaning": "a signed list of rules lets in code that is on no list",
+  "expected": "Invariant OnlySignedChanges is violated.", "found": "Invariant OnlySignedChanges is violated.",
+  "generated": 55419, "distinct": 11866, "depth": 16,
+  "actions": { "Init": 2, "Deploy": 2807, "Publish": 1687, "Prove": 5757, "List": 4106, "Sign": 2835, "BoundHolds": 3447, "BoundBreaks": 3431, "Die": 4915, "Revive": 4139, "Check": 117, "StepForward": 114, "LetGo": 4023, "StepBack": 5952, "ChangeRules": 70, "LegacyDecides": 4338, "Ask": 328, "GiveUp": 492, "Arrive": 2282, "ChangeDate": 0, "Quote": 2595, "Bind": 2040 },
+  "counterexample": ["Prove", "Check", "StepForward", "BoundHolds", "Check", "StepForward", "Check", "StepForward", "Deploy", "Publish", "List", "Sign", "ChangeRules", "Ask", "Arrive"] }

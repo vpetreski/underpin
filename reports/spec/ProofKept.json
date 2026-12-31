@@ -1,6 +1,6 @@
-{ "pass": true, "command": "spec/check.sh ProofKept", "at": "2026-12-31T16:34:04Z",
-  "model": "ProofKept", "meaning": "with the proved versions kept next to the state, no answer changes",
+{ "pass": true, "command": "spec/check.sh ProofKept", "at": "2026-12-31T19:19:44Z",
+  "model": "ProofKept", "meaning": "with the proved versions kept next to the state, no answer changes but by a list that a person signed",
   "expected": "No error has been found.", "found": "No error has been found.",
-  "generated": 821861, "distinct": 131656, "depth": 30,
-  "actions": { "Init": 1, "Deploy": 42096, "Publish": 44492, "Prove": 80146, "BoundHolds": 42060, "BoundBreaks": 63586, "Die": 65828, "Revive": 65828, "Check": 3534, "StepForward": 3534, "LetGo": 57232, "StepBack": 84120, "LegacyDecides": 47292, "Ask": 1956, "GiveUp": 3888, "Arrive": 132624, "ChangeDate": 19316, "Quote": 28224, "Bind": 36104 },
+  "generated": 3445749, "distinct": 500528, "depth": 33,
+  "actions": { "Init": 1, "Deploy": 140764, "Publish": 44492, "Prove": 348110, "List": 260652, "Sign": 161696, "BoundHolds": 164736, "BoundBreaks": 241986, "Die": 250264, "Revive": 250264, "Check": 3534, "StepForward": 3534, "LetGo": 190536, "StepBack": 329472, "ChangeRules": 2504, "LegacyDecides": 175332, "Ask": 7756, "GiveUp": 16912, "Arrive": 536976, "ChangeDate": 70980, "Quote": 108552, "Bind": 136696 },
   "counterexample": null }

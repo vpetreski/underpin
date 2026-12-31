@@ -19,7 +19,7 @@ readonly MODELS='FourRoutes|No error has been found.|two tenants and two carrier
 TwoOperators|No error has been found.|two operators at once, new code, a new rulebook, a changed date
 TwoApplications|No error has been found.|two applications under way at the same time
 Liveness|No error has been found.|every application gets a decision, also when the service stays dead
-ProofKept|No error has been found.|with the proved versions kept next to the state, no answer changes
+ProofKept|No error has been found.|with the proved versions kept next to the state, no answer changes but by a list that a person signed
 NoFallback|Temporal properties were violated.|without the fallback, an application waits forever for a dead service
 CheckThenAct|Action property StepIsCertified is violated.|check and act apart: a step forward on a stale certificate
 CheckThenActTwoSteps|Action property OneStepAtATime is violated.|check and act apart: two steps in one
@@ -31,6 +31,7 @@ SessionNotChecked|Invariant BoundByAPerson is violated.|an agent binds
 BindAgain|Invariant BoundOnce is violated.|a repeated bind binds twice
 NewDateOldAnswer|Invariant DateIsAnswered is violated.|a changed date keeps the old answer
 StepBackLockedToo|Invariant BackIsOpen is violated.|a stale certificate blocks the way back
+EvaluatorNotCompared|Invariant OnlySignedChanges is violated.|a signed list of rules lets in code that is on no list
 RulebookAfterTheSwitch|Invariant NobodysAnswerChanged is violated.|the contract as written: after the switch, a rulebook goes live without a proof
 QuoteOutlivesTheService|Invariant NoQuoteOutlivesTheService is violated.|reachable: a quote of the service is bound after its route is back in legacy
 SecondClimb|Invariant NoSecondClimb is violated.|reachable: a route goes back and reaches service again'
@@ -106,8 +107,8 @@ if [[ -n $ONLY ]]; then one "$ONLY"; exit; fi
 pass=true
 cut -d'|' -f1 <<<"$MODELS" | xargs -P 4 -n 1 "$BASH" spec/check.sh --one || pass=false
 
-# TwoOperators has room for every action. One that is never taken there would make all the rest prove less.
-actions=$(grep '"actions"' "$OUT/TwoOperators.json")
+# ProofKept has room for every action. One that is never taken there would make all the rest prove less.
+actions=$(grep '"actions"' "$OUT/ProofKept.json")
 if [[ $actions != *'"Bind": '* || $actions == *': 0'[,\ ]* ]]; then
   echo "FAIL  an action is never taken: $actions"
   pass=false
