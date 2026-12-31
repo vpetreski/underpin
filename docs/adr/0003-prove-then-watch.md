@@ -12,6 +12,8 @@ A proof first, then the comparison. The proof covers every applicant of the decl
 
 The comparison uses a beta-binomial confidence sequence. An ordinary bound is made for one look, and people look all day; `prover/test/bound_test.rb` computes how often it is then wrong. 4,741 requests without a difference are enough for 0.1 %.
 
+A different answer and no answer are counted apart. A different answer stays in the count for good. A silence sets another counter back to zero, and the lever waits until 1,000 requests in a row were answered. When the service is silent the old method answers, so nobody's answer changes.
+
 ## What else was possible
 
 **Only live traffic,** as most teams do it. It is cheap, and we do it too. But rare applicants are rare there as well. A rule that is wrong for a revenue of exactly 5,000,000 may wait a year for its first victim, and he will not complain.
@@ -24,4 +26,5 @@ The comparison uses a beta-binomial confidence sequence. An ordinary bound is ma
 
 - The rule must be a function: no clock, no database, no hidden input. Ours became one before anything else happened. In a real monolith that is most of the work.
 - The prover follows a part of Ruby and refuses the rest.
+- A request without an answer is missing from the comparison, and it may not be like the others: a slow one is perhaps a difficult one.
 - The 95 % of the bound hold for independent requests at a constant rate. Real traffic is neither.

@@ -1,6 +1,6 @@
-# Two holes in our own lock
+# Three holes in our own lock
 
-**What happened:** the lock on the lever was written down, reviewed and agreed. Then we built a model of it, and the model broke it twice. Nothing was running yet, so nobody was hurt.
+**What happened:** the lock on the lever was written down, reviewed and agreed. Then we built a model of it, and the model broke it twice. The load test broke it a third time. No real applicant was near it, so nobody was hurt.
 
 ## The first hole
 
@@ -24,7 +24,17 @@ The proof had to say *equal*. But the whole plan is to move first and then repai
 - A price could stay valid when the client moved the start of the policy. Now it is withdrawn.
 - Comparisons made with one version of the service would have counted for the next. Now each starts at zero.
 
-## Why a review did not find them
+## A third hole, found by the load test
+
+The lock also watches live traffic. The first rule said: no answer in time counts as a wrong answer. It sounded strict, and strict sounded safe.
+
+Then the load test killed the service for a while and brought it back. One company had 377 silences in its count. The bound needs hundreds of thousands of clean requests to forgive that many, so the lever for that company would have stayed locked for months, although not one applicant had been given a wrong answer: the old method had answered each time.
+
+The rule had put two questions into one number. *Is an answer different?* must never be forgotten. *Does the service answer?* is a question about today.
+
+**Repair:** two counts. Differences stay for good, and nobody can reset them. A silence sets a second counter to zero, and the lever waits until the last 1,000 requests were all answered.
+
+## Why a review did not find the first two
 
 Each sentence of the page was right. The holes were between the sentences, in an order of events that nobody had thought of. People read a page from top to bottom. The model does not.
 

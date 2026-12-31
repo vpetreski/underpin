@@ -19,7 +19,7 @@ Then find the cause. Going forward again starts with the proof, not with hope.
 
 1. `ruby proof/certify.rb`. It must say *equal for every applicant*. If not, it prints who differs. Stop there.
 2. `switch:forward[AGENCY,CARRIER,legacy]`. The old method still answers everybody.
-3. Wait until `switch:status` says that the bound holds: 4,741 comparisons without a difference. All agencies count together.
+3. Wait until `switch:status` says that the bound holds: 4,741 comparisons without a difference, and the last 1,000 requests answered in time. All agencies count together.
 4. `switch:forward[...,shadow]`, then after a look `switch:forward[...,canary]`.
 
 ## A repaired rule
@@ -38,7 +38,8 @@ Its evaluator has another hash. If the old version is gone before the lever has 
 |---|---|
 | `proof_missing ... evaluator_source_changed` | the running service is not the one that was proved, or it does not answer |
 | `proof_missing ... legacy_source_changed` | somebody touched the old method. Prove again |
-| `bound_too_high` | too few comparisons, or a difference. Look at the mismatches before you wait longer |
+| `bound_too_high` | too few comparisons, or a difference. Look at the differences before you wait longer. Nobody can reset this count |
+| `too_silent` | the service did not answer one of the last 1,000 requests in time. Repair it, then wait |
 | `changes_not_approved` | nobody has signed whose answers change |
 | `moved_meanwhile` | two people at one lever |
 

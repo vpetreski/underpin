@@ -58,8 +58,8 @@ That is one dollar in one limit.
 **3. Move first, repair later.** The old rule has [twelve mistakes](docs/insurance.md#the-twelve-mistakes-in-the-old-code). The service repeats all twelve, so the move changes nothing. Afterwards each one is repaired alone. The same prover lists exactly whose answer
 changes, and a person signs that list before the lever moves.
 
-**4. A proof cannot see everything, so watch too.** It knows nothing about slow networks, stale data or a wrong deployment. Live answers are compared as well, with a bound that stays honest while somebody looks at it all day. A timeout counts as a wrong
-answer. And one step back is always possible, without a proof and without the service.
+**4. A proof cannot see everything, so watch too.** It knows nothing about slow networks, stale data or a wrong deployment. Live answers are compared as well, with a bound that stays honest while somebody looks at it all day. When the
+service is silent the old method answers, and the lever waits until the last 1,000 requests were answered in time. And one step back is always possible, without a proof and without the service.
 
 **5. An agent may ask, a person signs.** An AI agent can work for a signed-in person: fill in the application, ask for offers. Its token carries both names. It cannot bind a policy at any door, because there is only one bind and it wants a person.
 

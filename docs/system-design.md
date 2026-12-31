@@ -45,7 +45,7 @@ Dates become ages on the side of the monolith, once, for both. So old and new al
 | State | Who answers | What happens beside it | To go on |
 |---|---|---|---|
 | `legacy` | the old method | nothing | the proof: no applicant gets another answer |
-| `shadow` | the old method | a job asks the service later and compares | the proof, and the bound at or below 0.1 % |
+| `shadow` | the old method | a job asks the service later and compares | the proof, the bound at or below 0.1 %, and the last 1,000 requests answered in time |
 | `canary` | the service for one application in ten; where they disagree, the old method | both are compared | the same again |
 | `service` | the service; the old method if it does not answer in half a second | both are compared, until the first repaired rule | |
 
@@ -56,7 +56,7 @@ A step back asks for nothing. Applications without a price are decided again by 
 
 ## When the service is gone
 
-A call has half a second and no retry. After the first failure in a request the other carriers are not asked again. The old method answers, its answer is stored with the rulebook it stands for, and the failure counts against the bound. The person notices half a second.
+A call has half a second and no retry. After the first failure in a request the other carriers are not asked again. The old method answers, its answer is stored with the rulebook it stands for, and the lever cannot move forward until 1,000 requests in a row were answered in time. The person notices half a second.
 There is no circuit breaker, so a long outage costs that half second for each new application. That is the first thing to add if this were real.
 
 While the service is gone, a carrier with a repaired rule gets the old, unrepaired answer. That is a choice: an answer that was right for ten years, instead of none.
