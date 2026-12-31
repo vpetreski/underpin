@@ -3,9 +3,14 @@ default: &default
     - polling_interval: 0.5
       batch_size: 200
   workers:
-    - queues: "*"
+    # Every queue by name: a "*" would let these workers wait for the appetite service too. A test looks for a queue without a worker.
+    - queues: [default, solid_queue_recurring]
       threads: 4
       processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
+      polling_interval: 0.2
+    - queues: comparison
+      threads: 4
+      processes: 1
       polling_interval: 0.2
 
 development: *default
