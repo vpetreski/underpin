@@ -46,6 +46,14 @@ The model could not find this. It had no action for a change of the rulebook, al
 
 **Repair:** the switch refuses a list that was made with another evaluator than the one the company was moved to. A new evaluator comes in only by going back to `legacy` and climbing again, with the proof of the move and with its own traffic. And when the move is not equal, no list for a later repair is written, and the old ones are removed. The model now has the action, and a variant without this check fails after 15 steps.
 
+## Not a hole in the lock: everybody in one line
+
+The first full drill on the finished version turned 14 requests away, all within about a second, after three seconds of waiting. The new service had nothing to do with it.
+
+Every request of an agency added its line to the same audit chain. Each line carries the hash of the one before, so each request held a lock until its commit was on the disk, and the next one waited. Then the disk was slow for a moment. The six rows that count the comparisons had the same fault. Every test was green, because no test had made many people come at once.
+
+**Repair:** a request writes only rows of its own. One worker puts the entries into the chain, another one counts, both a moment later, and a step forward first counts what is still uncounted. The price: for about a second an entry of the audit is as safe as any other row, and not safer ([threat model](threat-model.md)).
+
 ## Why a review of the page did not find the first two
 
 Each sentence of the page was right. The holes were between the sentences, in an order of events that nobody had thought of.
@@ -55,6 +63,7 @@ Each sentence of the page was right. The holes were between the sentences, in an
 - A rule about "before" gets the question "and after?".
 - A rule about a change gets the question "what else changes when this changes?".
 - Each property in the model has a variant with one guard removed, and that variant must fail. A model that cannot fail proves nothing.
+- What every request must write is a line in which every request waits. We look for such rows before the load does.
 - Guards in the Ruby code are taken away one by one, and a test must turn red (`BREAK=1 monolith/script/test` and `BREAK=1 agents/script/test`).
 
 The model and its counterexamples are in [`spec/`](../spec).
