@@ -170,6 +170,7 @@ ChangeRules(r) ==  \* from one rulebook to the next, once the service answers. C
     /\ route[r].state = "service"
     /\ cert.list = [code |-> code, rules |-> route[r].proved.rules + 1]
     /\ cert.list.rules \in cert.signed
+    /\ bound[r[2]] \/ Flaw = "traffic not asked"  \* nothing is compared after this, so this is the last moment to look
     /\ route[r].proved.code = cert.list.code \/ Flaw = "evaluator not compared"
     /\ route' = [route EXCEPT ![r].proved = cert.list]
     /\ UNCHANGED <<code, rules, cert, bound, seen, alive, app, asked>>
@@ -262,6 +263,10 @@ Forward(r) == Level(route'[r].state) > Level(route[r].state)
 
 StepIsCertified ==  \* no step forward without a certificate for exactly what runs, and a bound that holds
     [][\A r \in Routes : Forward(r) => Certified /\ (route[r].state # "legacy" => bound[r[2]])]_vars
+
+ChangeIsBacked ==  \* no other rulebook on a route in service while the traffic says that too many answers may be wrong
+    [][\A r \in Routes : route[r].state = "service" /\ route'[r].state = "service" /\ route'[r].proved # route[r].proved
+                         => bound[r[2]]]_vars
 
 OneStepAtATime ==  \* one route, one step
     [][/\ \A r \in Routes : Level(route'[r].state) - Level(route[r].state) \in -1..1

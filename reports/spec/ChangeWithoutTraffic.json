@@ -1,0 +1,6 @@
+{ "pass": true, "command": "spec/check.sh ChangeWithoutTraffic", "at": "2026-12-31T20:40:41Z",
+  "model": "ChangeWithoutTraffic", "meaning": "new rules on a route whose answers may be wrong",
+  "expected": "Action property ChangeIsBacked is violated.", "found": "Action property ChangeIsBacked is violated.",
+  "generated": 21772, "distinct": 5666, "depth": 13,
+  "actions": { "Init": 2, "Deploy": 1167, "Publish": 1011, "Prove": 2190, "List": 1553, "Sign": 984, "BoundHolds": 1284, "BoundBreaks": 1239, "Die": 2186, "Revive": 1578, "Check": 219, "StepForward": 170, "LetGo": 1497, "StepBack": 2125, "ChangeRules": 2, "LegacyDecides": 2077, "Ask": 219, "GiveUp": 176, "Arrive": 372, "ChangeDate": 0, "Quote": 1076, "Bind": 695 },
+  "counterexample": ["Prove", "Check", "StepForward", "BoundHolds", "Check", "StepForward", "Check", "StepForward", "Publish", "List", "Sign", "ChangeRules"] }

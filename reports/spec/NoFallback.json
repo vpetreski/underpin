@@ -1,6 +1,6 @@
-{ "pass": true, "command": "spec/check.sh NoFallback", "at": "2026-12-31T16:34:19Z",
+{ "pass": true, "command": "spec/check.sh NoFallback", "at": "2026-12-31T20:40:25Z",
   "model": "NoFallback", "meaning": "without the fallback, an application waits forever for a dead service",
   "expected": "Temporal properties were violated.", "found": "Temporal properties were violated.",
   "generated": 4289, "distinct": 1000, "depth": 0,
-  "actions": { "Init": 2, "Deploy": 0, "Publish": 0, "Prove": 10, "BoundHolds": 285, "BoundBreaks": 493, "Die": 510, "Revive": 501, "Check": 191, "StepForward": 191, "LetGo": 528, "StepBack": 569, "LegacyDecides": 359, "Ask": 13, "GiveUp": 0, "Arrive": 166, "ChangeDate": 0, "Quote": 210, "Bind": 290 },
+  "actions": { "Init": 2, "Deploy": 0, "Publish": 0, "Prove": 10, "List": 0, "Sign": 0, "BoundHolds": 285, "BoundBreaks": 493, "Die": 510, "Revive": 501, "Check": 191, "StepForward": 191, "LetGo": 528, "StepBack": 569, "ChangeRules": 0, "LegacyDecides": 359, "Ask": 13, "GiveUp": 0, "Arrive": 166, "ChangeDate": 0, "Quote": 210, "Bind": 290 },
   "counterexample": ["Prove", "Check", "StepForward", "BoundHolds", "Check", "StepForward", "Check", "StepForward", "Ask", "Die"] }

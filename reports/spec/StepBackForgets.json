@@ -1,6 +1,6 @@
-{ "pass": true, "command": "spec/check.sh StepBackForgets", "at": "2026-12-31T16:34:26Z",
+{ "pass": true, "command": "spec/check.sh StepBackForgets", "at": "2026-12-31T20:40:33Z",
   "model": "StepBackForgets", "meaning": "an application under way keeps the answer of the service",
   "expected": "Invariant BackMeansBack is violated.", "found": "Invariant BackMeansBack is violated.",
   "generated": 3025, "distinct": 939, "depth": 10,
-  "actions": { "Init": 2, "Deploy": 273, "Publish": 273, "Prove": 305, "BoundHolds": 139, "BoundBreaks": 187, "Die": 366, "Revive": 247, "Check": 139, "StepForward": 90, "LetGo": 215, "StepBack": 260, "LegacyDecides": 246, "Ask": 29, "GiveUp": 11, "Arrive": 13, "ChangeDate": 0, "Quote": 170, "Bind": 108 },
+  "actions": { "Init": 2, "Deploy": 273, "Publish": 273, "Prove": 305, "List": 0, "Sign": 0, "BoundHolds": 139, "BoundBreaks": 187, "Die": 366, "Revive": 247, "Check": 139, "StepForward": 90, "LetGo": 215, "StepBack": 260, "ChangeRules": 0, "LegacyDecides": 246, "Ask": 29, "GiveUp": 11, "Arrive": 13, "ChangeDate": 0, "Quote": 170, "Bind": 108 },
   "counterexample": ["Prove", "Check", "StepForward", "BoundHolds", "Check", "StepForward", "Ask", "Arrive", "StepBack"] }

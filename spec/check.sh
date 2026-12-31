@@ -32,6 +32,7 @@ BindAgain|Invariant BoundOnce is violated.|a repeated bind binds twice
 NewDateOldAnswer|Invariant DateIsAnswered is violated.|a changed date keeps the old answer
 StepBackLockedToo|Invariant BackIsOpen is violated.|a stale certificate blocks the way back
 EvaluatorNotCompared|Invariant OnlySignedChanges is violated.|a signed list of rules lets in code that is on no list
+ChangeWithoutTraffic|Action property ChangeIsBacked is violated.|new rules on a route whose answers may be wrong
 RulebookAfterTheSwitch|Invariant NobodysAnswerChanged is violated.|the contract as written: after the switch, a rulebook goes live without a proof
 QuoteOutlivesTheService|Invariant NoQuoteOutlivesTheService is violated.|reachable: a quote of the service is bound after its route is back in legacy
 SecondClimb|Invariant NoSecondClimb is violated.|reachable: a route goes back and reaches service again'

@@ -1,6 +1,6 @@
-{ "pass": true, "command": "spec/check.sh Liveness", "at": "2026-12-31T16:33:52Z",
+{ "pass": true, "command": "spec/check.sh Liveness", "at": "2026-12-31T20:39:45Z",
   "model": "Liveness", "meaning": "every application gets a decision, also when the service stays dead",
   "expected": "No error has been found.", "found": "No error has been found.",
   "generated": 455487, "distinct": 79634, "depth": 27,
-  "actions": { "Init": 1, "Deploy": 17651, "Publish": 17651, "Prove": 42497, "BoundHolds": 25440, "BoundBreaks": 39263, "Die": 40068, "Revive": 39817, "Check": 6160, "StepForward": 6124, "LetGo": 34568, "StepBack": 50880, "LegacyDecides": 24577, "Ask": 925, "GiveUp": 2016, "Arrive": 59235, "ChangeDate": 10291, "Quote": 15816, "Bind": 23920 },
+  "actions": { "Init": 1, "Deploy": 17651, "Publish": 17651, "Prove": 42497, "List": 0, "Sign": 0, "BoundHolds": 25440, "BoundBreaks": 39263, "Die": 40068, "Revive": 39817, "Check": 6160, "StepForward": 6124, "LetGo": 34568, "StepBack": 50880, "ChangeRules": 0, "LegacyDecides": 24577, "Ask": 925, "GiveUp": 2016, "Arrive": 59235, "ChangeDate": 10291, "Quote": 15816, "Bind": 23920 },
   "counterexample": null }

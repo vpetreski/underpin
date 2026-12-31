@@ -1,6 +1,6 @@
-{ "pass": true, "command": "spec/check.sh CheckThenActTwoSteps", "at": "2026-12-31T16:34:22Z",
+{ "pass": true, "command": "spec/check.sh CheckThenActTwoSteps", "at": "2026-12-31T20:40:28Z",
   "model": "CheckThenActTwoSteps", "meaning": "check and act apart: two steps in one",
   "expected": "Action property OneStepAtATime is violated.", "found": "Action property OneStepAtATime is violated.",
   "generated": 1233, "distinct": 395, "depth": 8,
-  "actions": { "Init": 2, "Deploy": 119, "Publish": 119, "Prove": 140, "BoundHolds": 42, "BoundBreaks": 35, "Die": 157, "Revive": 102, "Check": 60, "StepForward": 108, "LetGo": 68, "StepBack": 67, "LegacyDecides": 132, "Ask": 1, "GiveUp": 0, "Arrive": 0, "ChangeDate": 0, "Quote": 70, "Bind": 46 },
+  "actions": { "Init": 2, "Deploy": 119, "Publish": 119, "Prove": 140, "List": 0, "Sign": 0, "BoundHolds": 42, "BoundBreaks": 35, "Die": 157, "Revive": 102, "Check": 60, "StepForward": 108, "LetGo": 68, "StepBack": 67, "ChangeRules": 0, "LegacyDecides": 132, "Ask": 1, "GiveUp": 0, "Arrive": 0, "ChangeDate": 0, "Quote": 70, "Bind": 46 },
   "counterexample": ["Prove", "Check", "StepForward", "BoundHolds", "Check", "StepBack", "StepForward"] }

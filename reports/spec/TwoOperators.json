@@ -1,6 +1,6 @@
-{ "pass": true, "command": "spec/check.sh TwoOperators", "at": "2026-12-31T16:33:52Z",
+{ "pass": true, "command": "spec/check.sh TwoOperators", "at": "2026-12-31T20:39:45Z",
   "model": "TwoOperators", "meaning": "two operators at once, new code, a new rulebook, a changed date",
   "expected": "No error has been found.", "found": "No error has been found.",
   "generated": 2537169, "distinct": 391332, "depth": 30,
-  "actions": { "Init": 1, "Deploy": 87872, "Publish": 104036, "Prove": 219202, "BoundHolds": 125208, "BoundBreaks": 189796, "Die": 195666, "Revive": 195666, "Check": 15252, "StepForward": 15252, "LetGo": 481582, "StepBack": 250416, "LegacyDecides": 122536, "Ask": 4224, "GiveUp": 9624, "Arrive": 276788, "ChangeDate": 49296, "Quote": 77570, "Bind": 117182 },
+  "actions": { "Init": 1, "Deploy": 87872, "Publish": 104036, "Prove": 219202, "List": 0, "Sign": 0, "BoundHolds": 125208, "BoundBreaks": 189796, "Die": 195666, "Revive": 195666, "Check": 15252, "StepForward": 15252, "LetGo": 481582, "StepBack": 250416, "ChangeRules": 0, "LegacyDecides": 122536, "Ask": 4224, "GiveUp": 9624, "Arrive": 276788, "ChangeDate": 49296, "Quote": 77570, "Bind": 117182 },
   "counterexample": null }

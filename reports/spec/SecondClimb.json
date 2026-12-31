@@ -1,6 +1,6 @@
-{ "pass": true, "command": "spec/check.sh SecondClimb", "at": "2026-12-31T16:34:36Z",
+{ "pass": true, "command": "spec/check.sh SecondClimb", "at": "2026-12-31T20:40:45Z",
   "model": "SecondClimb", "meaning": "reachable: a route goes back and reaches service again",
   "expected": "Invariant NoSecondClimb is violated.", "found": "Invariant NoSecondClimb is violated.",
   "generated": 7864, "distinct": 2225, "depth": 12,
-  "actions": { "Init": 2, "Deploy": 596, "Publish": 596, "Prove": 717, "BoundHolds": 444, "BoundBreaks": 553, "Die": 840, "Revive": 581, "Check": 256, "StepForward": 189, "LetGo": 576, "StepBack": 815, "LegacyDecides": 758, "Ask": 88, "GiveUp": 95, "Arrive": 152, "ChangeDate": 0, "Quote": 403, "Bind": 254 },
+  "actions": { "Init": 2, "Deploy": 596, "Publish": 596, "Prove": 717, "List": 0, "Sign": 0, "BoundHolds": 444, "BoundBreaks": 553, "Die": 840, "Revive": 581, "Check": 256, "StepForward": 189, "LetGo": 576, "StepBack": 815, "ChangeRules": 0, "LegacyDecides": 758, "Ask": 88, "GiveUp": 95, "Arrive": 152, "ChangeDate": 0, "Quote": 403, "Bind": 254 },
   "counterexample": ["Prove", "Check", "StepForward", "BoundHolds", "Check", "StepForward", "Check", "StepForward", "StepBack", "Check", "StepForward"] }

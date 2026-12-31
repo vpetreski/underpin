@@ -1,4 +1,4 @@
-{ "pass": true, "command": "spec/check.sh HashesNotCompared", "at": "2026-12-31T19:20:08Z",
+{ "pass": true, "command": "spec/check.sh HashesNotCompared", "at": "2026-12-31T20:40:30Z",
   "model": "HashesNotCompared", "meaning": "a certificate for other code opens the lock",
   "expected": "Action property StepIsCertified is violated.", "found": "Action property StepIsCertified is violated.",
   "generated": 177, "distinct": 80, "depth": 5,

@@ -75,17 +75,20 @@ State 13: <Sign line 107, col 5 to line 110, col 71 of module Switch>
   list |-> [code |-> 2, rules |-> 2],
   signed |-> {2} ]
 
-State 14: <ChangeRules line 169, col 5 to line 175, col 70 of module Switch>
+State 14: <BoundHolds line 113, col 5 to line 116, col 70 of module Switch>
+/\ bound = (c1 :> TRUE)
+
+State 15: <ChangeRules line 169, col 5 to line 176, col 70 of module Switch>
 /\ route = ( <<t1, c1>> :>
       [state |-> "service", epoch |-> 0, proved |-> [code |-> 2, rules |-> 2]] )
 
-State 15: <Ask line 193, col 5 to line 199, col 70 of module Switch>
+State 16: <Ask line 194, col 5 to line 200, col 70 of module Switch>
 /\ asked = (a1 :> {[code |-> 2, rules |-> 2, epoch |-> 0, date |-> 1]})
 
-State 16: <Arrive line 209, col 5 to line 217, col 65 of module Switch>
+State 17: <Arrive line 210, col 5 to line 218, col 65 of module Switch>
 /\ alive = TRUE
 /\ rules = 2
-/\ bound = (c1 :> FALSE)
+/\ bound = (c1 :> TRUE)
 /\ route = ( <<t1, c1>> :>
       [state |-> "service", epoch |-> 0, proved |-> [code |-> 2, rules |-> 2]] )
 /\ asked = (a1 :> {})

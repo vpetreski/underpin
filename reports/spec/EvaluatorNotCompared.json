@@ -1,6 +1,6 @@
-{ "pass": true, "command": "spec/check.sh EvaluatorNotCompared", "at": "2026-12-31T19:19:38Z",
+{ "pass": true, "command": "spec/check.sh EvaluatorNotCompared", "at": "2026-12-31T20:40:41Z",
   "model": "EvaluatorNotCompared", "meaning": "a signed list of rules lets in code that is on no list",
   "expected": "Invariant OnlySignedChanges is violated.", "found": "Invariant OnlySignedChanges is violated.",
-  "generated": 55419, "distinct": 11866, "depth": 16,
-  "actions": { "Init": 2, "Deploy": 2807, "Publish": 1687, "Prove": 5757, "List": 4106, "Sign": 2835, "BoundHolds": 3447, "BoundBreaks": 3431, "Die": 4915, "Revive": 4139, "Check": 117, "StepForward": 114, "LetGo": 4023, "StepBack": 5952, "ChangeRules": 70, "LegacyDecides": 4338, "Ask": 328, "GiveUp": 492, "Arrive": 2282, "ChangeDate": 0, "Quote": 2595, "Bind": 2040 },
-  "counterexample": ["Prove", "Check", "StepForward", "BoundHolds", "Check", "StepForward", "Check", "StepForward", "Deploy", "Publish", "List", "Sign", "ChangeRules", "Ask", "Arrive"] }
+  "generated": 71914, "distinct": 14479, "depth": 17,
+  "actions": { "Init": 2, "Deploy": 3339, "Publish": 1921, "Prove": 7541, "List": 5391, "Sign": 3851, "BoundHolds": 4344, "BoundBreaks": 4751, "Die": 6272, "Revive": 5536, "Check": 117, "StepForward": 117, "LetGo": 5317, "StepBack": 7798, "ChangeRules": 50, "LegacyDecides": 5250, "Ask": 337, "GiveUp": 551, "Arrive": 3308, "ChangeDate": 0, "Quote": 3297, "Bind": 2885 },
+  "counterexample": ["Prove", "Check", "StepForward", "BoundHolds", "Check", "StepForward", "Check", "StepForward", "Deploy", "Publish", "List", "Sign", "BoundHolds", "ChangeRules", "Ask", "Arrive"] }

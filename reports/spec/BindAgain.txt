@@ -6,7 +6,11 @@ State 1: <Initial predicate>
       [state |-> "legacy", epoch |-> 0, proved |-> [code |-> 0, rules |-> 0]] )
 /\ asked = (a1 :> {})
 /\ code = 1
-/\ cert = [code |-> 0, rules |-> 0, equal |-> FALSE]
+/\ cert = [ code |-> 0,
+  rules |-> 0,
+  equal |-> FALSE,
+  list |-> [code |-> 0, rules |-> 0],
+  signed |-> {} ]
 /\ app = ( a1 :>
       [ route |-> <<t1, c1>>,
         date |-> 1,
@@ -16,7 +20,7 @@ State 1: <Initial predicate>
         bindings |-> <<>> ] )
 /\ seen = (o1 :> [by |-> "nobody"])
 
-State 2: <LegacyDecides line 162, col 5 to line 166, col 72 of module Switch>
+State 2: <LegacyDecides line 187, col 5 to line 191, col 72 of module Switch>
 /\ app = ( a1 :>
       [ route |-> <<t1, c1>>,
         date |-> 1,
@@ -26,7 +30,7 @@ State 2: <LegacyDecides line 162, col 5 to line 166, col 72 of module Switch>
         legacyOnly |-> FALSE,
         bindings |-> <<>> ] )
 
-State 3: <Quote line 204, col 5 to line 206, col 72 of module Switch>
+State 3: <Quote line 229, col 5 to line 231, col 72 of module Switch>
 /\ app = ( a1 :>
       [ route |-> <<t1, c1>>,
         date |-> 1,
@@ -36,7 +40,7 @@ State 3: <Quote line 204, col 5 to line 206, col 72 of module Switch>
         legacyOnly |-> FALSE,
         bindings |-> <<>> ] )
 
-State 4: <Bind line 209, col 5 to line 214, col 72 of module Switch>
+State 4: <Bind line 234, col 5 to line 239, col 72 of module Switch>
 /\ app = ( a1 :>
       [ route |-> <<t1, c1>>,
         date |-> 1,
@@ -46,7 +50,7 @@ State 4: <Bind line 209, col 5 to line 214, col 72 of module Switch>
         legacyOnly |-> FALSE,
         bindings |-> <<"person">> ] )
 
-State 5: <Bind line 209, col 5 to line 214, col 72 of module Switch>
+State 5: <Bind line 234, col 5 to line 239, col 72 of module Switch>
 /\ alive = TRUE
 /\ rules = 1
 /\ bound = (c1 :> FALSE)
@@ -54,7 +58,11 @@ State 5: <Bind line 209, col 5 to line 214, col 72 of module Switch>
       [state |-> "legacy", epoch |-> 0, proved |-> [code |-> 0, rules |-> 0]] )
 /\ asked = (a1 :> {})
 /\ code = 1
-/\ cert = [code |-> 0, rules |-> 0, equal |-> FALSE]
+/\ cert = [ code |-> 0,
+  rules |-> 0,
+  equal |-> FALSE,
+  list |-> [code |-> 0, rules |-> 0],
+  signed |-> {} ]
 /\ app = ( a1 :>
       [ route |-> <<t1, c1>>,
         date |-> 1,
