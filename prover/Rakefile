@@ -1,0 +1,37 @@
+require "open3"
+require "rbconfig"
+
+RUBY = RbConfig.ruby
+TESTS = FileList["test/*_test.rb"].to_a
+
+# Runs ruby and prints what it said in one piece, so that files that run side by side do not mix.
+def ruby_file(label, *arguments, env: {})
+  output, status = Open3.capture2e(env, RUBY, "-Ilib", "-Itest", *arguments)
+  puts "== #{label}\n#{output.lines.grep_v(/\A(Run options|# Running|\s*$)/).join}"
+  abort "#{label} failed" unless status.success?
+end
+
+TESTS.each { |file| task(file) { ruby_file(file, file) } }
+
+# The 2,000 random pairs in four parts. Without PAIRS the test file does them all in one go.
+BRUTE_FORCE = "test/brute_force_test.rb"
+PARTS = (1..4).map do |part|
+  task("#{BRUTE_FORCE}:#{part}") { |t| ruby_file(t.name, BRUTE_FORCE, env: { "PAIRS" => "500", "PAIRS_SEED" => part.to_s }) }.name
+end
+
+desc "Run every test file, side by side"
+multitask test: TESTS - [BRUTE_FORCE] + PARTS
+
+desc "Compare many more random rulebooks with brute force: PAIRS=20000 PAIRS_SEED=2"
+task :fuzz do
+  env = { "PAIRS" => ENV.fetch("PAIRS", "20000"), "PAIRS_SEED" => ENV.fetch("PAIRS_SEED", "2") }
+  ruby_file("fuzz", BRUTE_FORCE, env:)
+end
+
+desc "Break the prover in one place at a time; its tests must notice every time"
+task(:broken) { ruby_file("broken", "test/support/broken.rb") }
+
+desc "Measure tracing, diagrams and comparison, and write bench/results.txt"
+task(:bench) { ruby_file("bench", "bench/bench.rb") }
+
+task default: :test
