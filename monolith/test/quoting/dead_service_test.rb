@@ -19,6 +19,14 @@ class DeadServiceTest < ActiveSupport::TestCase
     assert_equal({ **before, answered_in_a_row: 0 }, tally, "four silences are not four wrong answers")
   end
 
+  test "a service that sends one byte after the other does not get more time than one that is silent" do
+    switch_to(@agency, :larkmoor, :service)
+    service.mode = :drips
+    took = seconds { assert_equal :within_appetite, decide.fetch("larkmoor").answer.reason }
+    assert_operator took, :<, 1.5
+    assert_equal "Timeout::Error", within(@agency) { Quoting::Comparison.order(:id).last.failure }
+  end
+
   test "an evaluator that was not proved is not believed in service either, and the stand-in answer carries the old rulebook" do
     switch_to(@agency, :larkmoor, :service)
     before = tally

@@ -3,7 +3,7 @@
 require "net/http"
 
 module Quoting
-  # The extracted service. It has half a second. Whatever is not a clear answer, from the evaluator and for the rulebook
+  # The extracted service. It has half a second after the connection is made. Whatever is not a clear answer, from the evaluator and for the rulebook
   # that were proved, is a failure; the caller then has the legacy answer.
   class AppetiteClient
     class Failed < StandardError; end
@@ -15,6 +15,8 @@ module Quoting
       @uri = URI.join(url, "/v1/decisions")
       @open_timeout = open_timeout
       @read_timeout = read_timeout
+      # The limit of Net::HTTP is for each piece that arrives. One byte after the other would never reach it.
+      @deadline = open_timeout + read_timeout
     end
 
     # => [Answer, evaluator_source]
@@ -30,9 +32,11 @@ module Quoting
     private
 
     def post(body)
-      response = Net::HTTP.start(@uri.host, @uri.port, use_ssl: @uri.scheme == "https", open_timeout: @open_timeout,
-                                 read_timeout: @read_timeout, write_timeout: @read_timeout, max_retries: 0) do |http|
-        http.post(@uri.path, body, "Content-Type" => "application/json")
+      response = Timeout.timeout(@deadline) do
+        Net::HTTP.start(@uri.host, @uri.port, use_ssl: @uri.scheme == "https", open_timeout: @open_timeout,
+                        read_timeout: @read_timeout, write_timeout: @read_timeout, max_retries: 0) do |http|
+          http.post(@uri.path, body, "Content-Type" => "application/json")
+        end
       end
       raise Failed, "answered #{response.code}" unless response.is_a?(Net::HTTPOK)
 

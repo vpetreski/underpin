@@ -30,6 +30,7 @@ module StandIns
       sleep 1.5 if mode == :hangs
       return [500, {}, ["no"]] if mode == :breaks
       return [200, {}, ["<html>"]] if mode == :babbles
+      return [200, {}, Enumerator.new { |body| 30.times { (body << " ") && sleep(0.1) } }] if mode == :drips
       return [409, {}, ["{}"]] unless [*rulebook].include?(asked[:rulebook])
 
       [200, { "content-type" => "application/json" }, [JSON.generate({ rulebook: asked[:rulebook], evaluator_source:, **rules.call(asked[:facts]) })]]
