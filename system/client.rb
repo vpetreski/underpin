@@ -160,8 +160,11 @@ class Person
   # For the page of a new rulebook: read the list, press the button.
   def approve(rulebook)
     page = @client.ask(:approval, :Get, "/rulebooks/#{rulebook}", headers: { "Cookie" => cookie, **HTML })
-    digest, token = %w[digest authenticity_token].map { |name| page.text[/<input[^>]*name="#{name}"[^>]*>/].to_s[/value="([^"]+)"/, 1] }
-    submit(:approval, "/rulebooks/#{rulebook}/approval", { digest:, authenticity_token: token }, expect: [302])
+    path = "/rulebooks/#{rulebook}/approval"
+    # Each form has a token that is good for that form only, and the page also has the one for signing out.
+    form = page.text[%r{<form[^>]*action="#{path}".*?</form>}m].to_s
+    digest, token = %w[digest authenticity_token].map { |name| form[/<input[^>]*name="#{name}"[^>]*>/].to_s[/value="([^"]+)"/, 1] }
+    submit(:approval, path, { digest:, authenticity_token: token }, expect: [302])
   end
 
   # Tokens live for minutes, so they are fetched again long before that.
