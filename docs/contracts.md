@@ -91,6 +91,16 @@ the service. The check and the step are one transaction. `spec/` holds the model
 - **A decision is never turned away because of the switch.** If the switch moved during each of three tries, the legacy code decides while the switch is held.
 - **In the canary** the legacy answer wins a disagreement. In `service` the legacy code stands in when the service does not answer.
 
+## Events in the log
+
+The alarms in `infra/terraform/modules/alarms` listen for three facts. The monolith writes each as one line of JSON on standard output, after the
+transaction that made it true. A step comes through the outbox and may be written twice. Ids and words of the switch only, nothing about an applicant.
+
+- `{ event: "appetite.compared", tenant, decision, carrier, rulebook, result }`: `equal`, `different` or `failed` (no valid answer in time), as in the table `comparisons`.
+- `{ event: "switch.moved", tenant, carrier, from, to, direction, rulebook }`: `direction` is `forward` or `back`; a later rulebook is a step forward from `service` to `service`.
+- `{ event: "switch.position", tenant, carrier, position, rulebook, proved }`: every minute, for every tenant and carrier. `proved` says whether the certificate for the pinned rulebook and evaluator still
+  holds; it is `null` in `legacy`.
+
 ## Results
 
 `reports/results.json`: one key per check, each `{ "pass": true, "command": "...", "at": "..." }`. `drill` also has `requests` and `failed`.

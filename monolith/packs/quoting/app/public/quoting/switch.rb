@@ -93,6 +93,7 @@ module Quoting
         before = row.state
         row.update!(state: to, version: row.version + 1, **pinned)
         Access::Audit.append(operator, "switch.moved", subject: "switch/#{row.carrier}", from: before, to:, rulebook: row.rulebook, approved_by:)
+        Access::Outbox.add("switch.moved", carrier: row.carrier, from: before, to:, direction: STATES.index(to) < STATES.index(before) ? "back" : "forward", rulebook: row.rulebook)
         status(operator.tenant_id, row.carrier)
       end
 

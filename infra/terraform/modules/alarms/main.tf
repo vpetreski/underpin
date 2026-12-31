@@ -1,7 +1,5 @@
-# What must wake somebody during this move. The filters turn log lines of the monolith into metrics, one JSON line per event:
-#   {"event":"appetite.compared","carrier":"...","result":"equal|mismatch|timeout"}
-#   {"event":"switch.moved","tenant":"...","carrier":"...","from":"...","to":"...","direction":"forward|back"}
-#   {"event":"switch.position","tenant":"...","carrier":"...","position":"legacy|shadow|canary|service","proved":true}   every minute
+# What must wake somebody during this move. The filters turn log lines of the monolith into metrics, one JSON line per event: docs/contracts.md,
+# "Events in the log". A test of the monolith holds its lines against these patterns: monolith/test/quoting/events_test.rb.
 # The CloudWatch add-on puts what a container wrote under `log_processed`.
 variable "name" { type = string }
 variable "log_group_name" { type = string }
@@ -10,16 +8,16 @@ variable "kms_key_arn" { type = string }
 
 locals {
   events = {
-    mismatch = {
-      pattern   = "{ $.log_processed.event = \"appetite.compared\" && $.log_processed.result = \"mismatch\" }"
+    different = {
+      pattern   = "{ $.log_processed.event = \"appetite.compared\" && $.log_processed.result = \"different\" }"
       means     = "The service and the legacy code gave one applicant two answers."
       threshold = 1
       period    = 60
       missing   = "notBreaching"
     }
-    timeout = {
-      pattern   = "{ $.log_processed.event = \"appetite.compared\" && $.log_processed.result = \"timeout\" }"
-      means     = "The service did not answer in time. Each one counts as a mismatch in the bound."
+    failed = {
+      pattern   = "{ $.log_processed.event = \"appetite.compared\" && $.log_processed.result = \"failed\" }"
+      means     = "Five times in five minutes the service gave no valid answer in time. The legacy code answered. The switch cannot go forward until the service has answered 1,000 requests in a row."
       threshold = 5
       period    = 300
       missing   = "notBreaching"

@@ -4,5 +4,6 @@
 !proof
 !appetite
 !reports
+!infra/terraform/modules/alarms/main.tf
 monolith/log
 monolith/tmp

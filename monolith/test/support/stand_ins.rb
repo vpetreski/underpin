@@ -41,6 +41,7 @@ module StandIns
   attr_reader :service, :rulebook, :proof_root
 
   def use_stand_ins
+    Quoting::Events.out = StringIO.new
     @proof_root = Dir.mktmpdir("proof")
     write_proof("rulebook.json", JSON.generate({ version: SecureRandom.hex(8) }))
     { "prover.rb" => "prover", "schema.rb" => "schema", "legacy.rb" => "legacy" }.each { |name, text| write_proof(name, text) }
@@ -56,6 +57,7 @@ module StandIns
 
   def reset_stand_ins
     @service&.stop
+    Quoting::Events.out = nil
     %i[legacy service bound carriers].each { |name| Quoting::Engines.public_send(:"#{name}=", nil) }
     Rails.configuration.x.proof = @proof_before
     Quoting::Rulebook.instance_variable_set(:@legacy_id, nil)

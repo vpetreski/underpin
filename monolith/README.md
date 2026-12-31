@@ -31,6 +31,11 @@ What a pack shows to the others lies in its `app/public`. Packwerk refuses every
 - **A decision and a quote belong to a version of the application.** Every changed answer makes a new version; nothing has to be deleted.
 - **The shadow is a mark on the decision row.** The user's request writes that row anyway. A job finds the mark and asks the service.
 
+## Log lines for the alarms
+
+`appetite.compared`, `switch.moved` and, every minute, `switch.position` go to standard output as JSON, see the contract, "Events in the log". A step of
+the switch goes through the outbox, so the jobs process writes it, also when somebody moved the switch from a console.
+
 ## Settings
 
 `/healthz` says that the process answers, `/readyz` (and `/up`) that it reaches the database.
