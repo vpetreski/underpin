@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Underpin</title>
+    <%= csrf_meta_tags %>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 0 auto; padding: 1rem; color: #1c2430; }
+      table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #d5dbe3; }
+      label { display: block; margin: .6rem 0; } button { font: inherit; padding: .5rem 1rem; } .refused { border-left: 4px solid #b3261e; padding-left: 1rem; }
+      .scroll { overflow-x: auto; }
+    </style>
+  </head>
+  <body>
+    <% if actor %><%= button_to "Sign out", sign_out_path, method: :delete %><% end %>
+    <main><%= yield %></main>
+  </body>
+</html>

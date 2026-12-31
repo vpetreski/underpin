@@ -1,0 +1,12 @@
+<h1>Bind this quote?</h1>
+<dl>
+  <dt>Carrier</dt><dd><%= @quote.carrier.capitalize %></dd>
+  <dt>Premium for a year</dt><dd><%= @quote.premium ? number_to_currency(@quote.premium, precision: 0) : "not priced" %></dd>
+  <dt>Cover</dt><dd><%= number_to_currency(@quote.cover_limit, precision: 0) %>, deductible <%= number_to_currency(@quote.deductible, precision: 0) %></dd>
+  <dt>Starts</dt><dd><%= @quote.effective_on %></dd>
+  <dt>Offer ends</dt><dd><%= @quote.expires_at.to_fs(:long) %></dd>
+</dl>
+<%= form_with url: quote_bind_path(@quote.id) do |form| %>
+  <%= form.hidden_field :confirmation, value: @confirmation %>
+  <%= form.button "Bind" %>
+<% end %>

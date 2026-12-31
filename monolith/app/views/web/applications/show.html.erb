@@ -1,0 +1,26 @@
+<h1><%= @application.business_name %></h1>
+<p><%= @application.line.upcase %>, <%= @application.state %>, from <%= @application.effective_on %></p>
+<% if @policy %>
+  <p><strong><%= @policy.status.capitalize %></strong> with <%= @policy.carrier.capitalize %>, binder <%= @policy.binder_number %></p>
+<% else %>
+  <%= button_to "Ask the carriers", application_quotes_path(@application.id) %>
+<% end %>
+<% if @lines %>
+  <h2>Appetite</h2>
+  <div class="scroll"><table>
+    <% @lines.each do |line| %><tr><td><%= line.carrier.capitalize %></td><td><%= line.outcome.to_s.humanize %></td><td><%= (line.field || line.reason).to_s.humanize %></td></tr><% end %>
+  </table></div>
+<% end %>
+<h2>Quotes</h2>
+<div class="scroll"><table>
+  <tr><th>Carrier</th><th>Premium</th><th>Cover</th><th>Until</th><th></th></tr>
+  <% @quotes.each do |quote| %>
+    <tr>
+      <td><%= quote.carrier.capitalize %></td>
+      <td><%= quote.premium ? number_to_currency(quote.premium, precision: 0) : "with an underwriter" %></td>
+      <td><%= number_to_currency(quote.cover_limit, precision: 0) %></td>
+      <td><%= quote.expires_at.to_date %></td>
+      <td><%= link_to "Review and bind", quote_confirmation_path(quote.id) if quote.status == "bindable" && !@policy %></td>
+    </tr>
+  <% end %>
+</table></div>

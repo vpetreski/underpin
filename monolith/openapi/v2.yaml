@@ -1,0 +1,469 @@
+openapi: 3.1.0
+info:
+  title: Underpin
+  version: "2"
+  description: >-
+    Applications, quotes and policies. Money is whole dollars, dates are ISO 8601, errors are problem+json (RFC 9457).
+servers:
+  - url: /api/v2
+security:
+  - bearer: []
+paths:
+  /applications:
+    post:
+      summary: Take in an application
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewApplication" }
+      responses:
+        "201":
+          description: Done
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Application" }
+        "400":
+          description: Unreadable
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "401":
+          description: NoToken
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422":
+          description: Invalid
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /applications/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      summary: Read an application
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Application" }
+        "401":
+          description: NoToken
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "404":
+          description: Unknown
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+    patch:
+      summary: Change answers. Every change makes a new version, and older decisions and quotes stop counting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApplicationChange" }
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Application" }
+        "401":
+          description: NoToken
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "404":
+          description: Unknown
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422":
+          description: Invalid
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /applications/{id}/quotes:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      summary: The quotes for the application as it is now
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Quotes" }
+        "401":
+          description: NoToken
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "404":
+          description: Unknown
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+    post:
+      summary: Ask the carriers that want this applicant for a price
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/QuoteRequest" }
+      responses:
+        "202":
+          description: The carriers are being asked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Appetite" }
+        "400":
+          description: Unreadable
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "401":
+          description: NoToken
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "404":
+          description: Unknown
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422":
+          description: Invalid
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /quotes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      summary: Read a quote
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Quote" }
+        "401":
+          description: NoToken
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "404":
+          description: Unknown
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /quotes/{id}/bind:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Bind. Only for a person, with a confirmation from the web app
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Bind" }
+      responses:
+        "201":
+          description: Done
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Policy" }
+        "400":
+          description: Unreadable
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "401":
+          description: NoToken
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "404":
+          description: Unknown
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422":
+          description: Invalid
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /policies/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      summary: Read a policy
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Policy" }
+        "401":
+          description: NoToken
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "404":
+          description: Unknown
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT, description: "Audience underpin:v2" }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: integer } }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: The same key gets the same answer. The work is done once.
+      schema: { type: string, minLength: 8, maxLength: 100 }
+  schemas:
+    NewApplication:
+      type: object
+      additionalProperties: false
+      required: [business_name, line, state, class_code, kind, effective_on]
+      properties:
+        business_name: { type: string, minLength: 1, maxLength: 200 }
+        line: { enum: [bop, gl, wc, auto] }
+        state: { enum: [CA, FL, GA, IL, NY, OH, PA, TX, WA, WY] }
+        class_code: { type: string, pattern: "^(20(17|22)-[0-9]{6}|unknown)$", description: Edition and NAICS code }
+        kind: { enum: [new_business, renewal] }
+        effective_on: { type: string, format: date }
+        revenue: { type: [integer, "null"], minimum: 0, maximum: 1000000000 }
+        payroll: { type: [integer, "null"], minimum: 0, maximum: 1000000000 }
+        loss_total_3y: { type: [integer, "null"], minimum: 0, maximum: 1000000000 }
+        employees: { type: [integer, "null"], minimum: 0, maximum: 100000 }
+        power_units: { type: [integer, "null"], minimum: 0, maximum: 100000 }
+        loss_count_3y: { type: [integer, "null"], minimum: 0, maximum: 100000 }
+        owner_trade_years: { type: [integer, "null"], minimum: 0, maximum: 80 }
+        year_built: { type: [integer, "null"] }
+        coast_feet: { type: [integer, "null"], minimum: 0, maximum: 50000000 }
+        online_pct: { type: [integer, "null"], minimum: 0, maximum: 100 }
+        liquor_pct: { type: [integer, "null"], minimum: 0, maximum: 100 }
+        founded_on: { type: [string, "null"], format: date }
+        owned_since: { type: [string, "null"], format: date }
+        systems_updated_on: { type: [string, "null"], format: date }
+        building_cover: { type: [boolean, "null"] }
+        sprinklered: { type: [boolean, "null"] }
+        has_prior_wc: { type: [boolean, "null"] }
+    ApplicationChange:
+      type: object
+      additionalProperties: false
+      properties:
+        business_name: { type: string, minLength: 1, maxLength: 200 }
+        line: { enum: [bop, gl, wc, auto] }
+        state: { enum: [CA, FL, GA, IL, NY, OH, PA, TX, WA, WY] }
+        class_code: { type: string, pattern: "^(20(17|22)-[0-9]{6}|unknown)$", description: Edition and NAICS code }
+        kind: { enum: [new_business, renewal] }
+        effective_on: { type: string, format: date }
+        revenue: { type: [integer, "null"], minimum: 0, maximum: 1000000000 }
+        payroll: { type: [integer, "null"], minimum: 0, maximum: 1000000000 }
+        loss_total_3y: { type: [integer, "null"], minimum: 0, maximum: 1000000000 }
+        employees: { type: [integer, "null"], minimum: 0, maximum: 100000 }
+        power_units: { type: [integer, "null"], minimum: 0, maximum: 100000 }
+        loss_count_3y: { type: [integer, "null"], minimum: 0, maximum: 100000 }
+        owner_trade_years: { type: [integer, "null"], minimum: 0, maximum: 80 }
+        year_built: { type: [integer, "null"] }
+        coast_feet: { type: [integer, "null"], minimum: 0, maximum: 50000000 }
+        online_pct: { type: [integer, "null"], minimum: 0, maximum: 100 }
+        liquor_pct: { type: [integer, "null"], minimum: 0, maximum: 100 }
+        founded_on: { type: [string, "null"], format: date }
+        owned_since: { type: [string, "null"], format: date }
+        systems_updated_on: { type: [string, "null"], format: date }
+        building_cover: { type: [boolean, "null"] }
+        sprinklered: { type: [boolean, "null"] }
+        has_prior_wc: { type: [boolean, "null"] }
+    Application:
+      type: object
+      additionalProperties: false
+      required: [id, version, bound, business_name, line, state, class_code, kind, effective_on, revenue, payroll, loss_total_3y, employees, power_units, loss_count_3y, owner_trade_years, year_built, coast_feet, online_pct, liquor_pct, founded_on, owned_since, systems_updated_on, building_cover, sprinklered, has_prior_wc]
+      properties:
+        id: { type: integer }
+        version: { type: integer, minimum: 1 }
+        bound: { type: boolean }
+        business_name: { type: string, minLength: 1, maxLength: 200 }
+        line: { enum: [bop, gl, wc, auto] }
+        state: { enum: [CA, FL, GA, IL, NY, OH, PA, TX, WA, WY] }
+        class_code: { type: string, pattern: "^(20(17|22)-[0-9]{6}|unknown)$", description: Edition and NAICS code }
+        kind: { enum: [new_business, renewal] }
+        effective_on: { type: string, format: date }
+        revenue: { type: [integer, "null"], minimum: 0, maximum: 1000000000 }
+        payroll: { type: [integer, "null"], minimum: 0, maximum: 1000000000 }
+        loss_total_3y: { type: [integer, "null"], minimum: 0, maximum: 1000000000 }
+        employees: { type: [integer, "null"], minimum: 0, maximum: 100000 }
+        power_units: { type: [integer, "null"], minimum: 0, maximum: 100000 }
+        loss_count_3y: { type: [integer, "null"], minimum: 0, maximum: 100000 }
+        owner_trade_years: { type: [integer, "null"], minimum: 0, maximum: 80 }
+        year_built: { type: [integer, "null"] }
+        coast_feet: { type: [integer, "null"], minimum: 0, maximum: 50000000 }
+        online_pct: { type: [integer, "null"], minimum: 0, maximum: 100 }
+        liquor_pct: { type: [integer, "null"], minimum: 0, maximum: 100 }
+        founded_on: { type: [string, "null"], format: date }
+        owned_since: { type: [string, "null"], format: date }
+        systems_updated_on: { type: [string, "null"], format: date }
+        building_cover: { type: [boolean, "null"] }
+        sprinklered: { type: [boolean, "null"] }
+        has_prior_wc: { type: [boolean, "null"] }
+    QuoteRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        cover_limit: { enum: [500000, 1000000, 2000000], default: 1000000 }
+        deductible: { enum: [500, 1000, 2500, 5000], default: 1000 }
+    Appetite:
+      type: object
+      additionalProperties: false
+      required: [carriers]
+      properties:
+        carriers:
+          type: array
+          minItems: 6
+          maxItems: 6
+          items:
+            type: object
+            additionalProperties: false
+            required: [carrier, outcome, field, reason, rulebook, request]
+            properties:
+              carrier: { enum: [larkmoor, quillhaven, dunmarrow, fennimoor, velloway, tarnsey] }
+              outcome: { enum: [accept, refer, decline, not_offered, needs_answer] }
+              field: { type: [string, "null"], description: The answer that is missing }
+              reason: { type: string }
+              rulebook: { type: string, pattern: "^[0-9a-f]{64}$" }
+              request: { enum: [not_asked, not_appointed, waiting, quoted, withdrawn] }
+    Quotes:
+      type: object
+      additionalProperties: false
+      required: [quotes]
+      properties:
+        quotes: { type: array, items: { $ref: "#/components/schemas/Quote" } }
+    Quote:
+      type: object
+      additionalProperties: false
+      required: [id, application_id, application_version, carrier, line, state, status, premium, cover_limit, deductible, version, outcome, reason, rulebook, effective_on, expires_at]
+      properties:
+        id: { type: integer }
+        application_id: { type: integer }
+        application_version: { type: integer }
+        carrier: { enum: [larkmoor, quillhaven, dunmarrow, fennimoor, velloway, tarnsey] }
+        line: { enum: [bop, gl, wc, auto] }
+        state: { type: string }
+        status: { enum: [bindable, referred, bound], description: "Referred: an underwriter decides, there is no price yet" }
+        premium: { type: [integer, "null"], minimum: 1 }
+        cover_limit: { type: integer }
+        deductible: { type: integer }
+        version: { type: integer, description: Goes up when the carrier corrects the quote }
+        outcome: { enum: [accept, refer] }
+        reason: { type: string }
+        rulebook: { type: string, pattern: "^[0-9a-f]{64}$" }
+        effective_on: { type: string, format: date }
+        expires_at: { type: string, format: date-time }
+    Bind:
+      type: object
+      additionalProperties: false
+      required: [confirmation]
+      properties:
+        confirmation: { type: string }
+    Policy:
+      type: object
+      additionalProperties: false
+      required: [id, application_id, quote_id, carrier, premium, cover_limit, deductible, effective_on, status, binder_number, policy_number, bound_by, bound_at, issued_at]
+      properties:
+        id: { type: integer }
+        application_id: { type: integer }
+        quote_id: { type: integer }
+        carrier: { enum: [larkmoor, quillhaven, dunmarrow, fennimoor, velloway, tarnsey] }
+        premium: { type: integer, minimum: 1 }
+        cover_limit: { type: integer }
+        deductible: { type: integer }
+        effective_on: { type: string, format: date }
+        status: { enum: [bound, issued] }
+        binder_number: { type: string }
+        policy_number: { type: [string, "null"] }
+        bound_by: { type: integer }
+        bound_at: { type: string, format: date-time }
+        issued_at: { type: [string, "null"], format: date-time }
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, detail, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code: { type: string, pattern: "^[a-z_]+$" }
+        field: { type: string }
