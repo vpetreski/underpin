@@ -38,6 +38,7 @@ BREAKS = {
   "token: more scopes than the person gave" => ["#{ACCESS}/token_exchange.rb", "Actor::AGENT_SCOPES & person.scopes", "Actor::AGENT_SCOPES", "test/access/token_exchange_test.rb"],
   "token: a person gives an agent the right to bind" => ["#{ACCESS}/tokens.rb", "agent ? actor.scopes & Actor::AGENT_SCOPES : actor.scopes", "actor.scopes", "test/access/token_exchange_test.rb"],
   "token: the session is not looked at when it is exchanged" => ["#{ACCESS}/token_exchange.rb", "unless Sessions.live?(person)", "if false", "test/access/token_exchange_test.rb"],
+  "rules: the list of another evaluator" => ["#{QUOTING}/public/quoting/switch.rb", "unless row.evaluator_source == certificate.evaluator_source", "if false", "test/quoting/rule_changes_test.rb"],
   "roles: anybody moves the switch" => ["#{QUOTING}/public/quoting/switch.rb", "Access::Roles.require!(operator, Access::Roles::OPERATOR)", "", "test/quoting/switch_test.rb"],
   "roles: anybody approves" => ["#{QUOTING}/public/quoting/rule_changes.rb", "Access::Roles.require!(actor, Access::Roles::RULES_APPROVER)", "", "test/quoting/rule_changes_test.rb"],
   "roles: an agent has those of its person" => ["#{ACCESS}/roles.rb", /raise Refused.*:agent_has_no_role.*$/, "", "test/access/roles_test.rb test/quoting/switch_test.rb"],

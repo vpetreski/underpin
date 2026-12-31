@@ -43,7 +43,9 @@ module Quoting
       end
 
       # From one version of the rules to another, once the service answers. `from` is the rulebook the operator saw. Answers
-      # may change here, but only for the applicants on a list that another person has approved.
+      # may change here, but only for the applicants on a list that another person has approved. The list was made with one
+      # evaluator on both sides, so it is silent about what another evaluator would change. A route gets another evaluator
+      # by a step back and forward again, with the proof of the move and with traffic.
       def change_rulebook!(operator, carrier, from:, to:)
         carrier = known(carrier)
         running = running_evaluator(Certificate.of_change(to).rulebook)
@@ -55,6 +57,8 @@ module Quoting
           problems = certificate.problems(running:)
           problems << :another_change unless certificate.before == from && certificate.rulebook == to
           check_proof!(problems)
+          refuse!(:another_evaluator, "The list was made with another evaluator than the one this route was moved to. Step back and forward again first.") unless row.evaluator_source == certificate.evaluator_source
+
           approvers = RuleChanges.approvers(certificate.changes_digest)
           others = approvers - [operator.user_id]
           refuse!(:changes_not_approved, "Nobody has approved whose answers change.") unless certificate.equal? || approvers.any?

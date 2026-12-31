@@ -3,7 +3,8 @@
 # Writes the certificates that unlock the switch:
 #   reports/certificate.json         the legacy code against rulebook v01: no answer may differ
 #   reports/certificates/<id>.json   each later rulebook against the one before it: whose answers change
-# Exit code 1 when the first is not equal. The certificates name the bytes that were proved, see docs/contracts.md.
+# Exit code 1 when the first is not equal. Then there is no certificate for a later rulebook either: each compares the
+# evaluator with itself, so what is wrong in the evaluator would be on no list. The certificates name the bytes that were proved, see docs/contracts.md.
 require "digest"
 require "fileutils"
 require "json"
@@ -81,15 +82,19 @@ module Proof
     File.write(path, "#{JSON.pretty_generate(certificate)}\n")
   end
 
-  def certify(width: Integer(ENV.fetch("WIDTH", "4")), out: File.join(ROOT, "reports"))
-    old, trees = trace_all(width)
+  def certify(width: Integer(ENV.fetch("WIDTH", "4")), out: File.join(ROOT, "reports"), traced: trace_all(width))
+    old, trees = traced
     old = Underpin::Diagram.from(old)
     diagrams = trees.map { |tree| Underpin::Diagram.from(tree) }
 
     move = certificate(old, diagrams.first, RULEBOOKS.first)
     write(File.join(out, "certificate.json"), move)
     puts "legacy to v01: #{move[:equal] ? "equal for every applicant" : "NOT EQUAL"}, #{move[:paths].join(" and ")} paths"
-    puts move[:regions].first(5) unless move[:equal]
+    unless move[:equal]
+      puts move[:regions].first(5)
+      FileUtils.rm(Dir[File.join(out, "certificates/*.json")]) # from an earlier run
+      return [move, []]
+    end
 
     changes = diagrams.each_cons(2).zip(RULEBOOKS.each_cons(2)).map do |(before, after), (from, to)|
       change = certificate(before, after, to, before: Digest::SHA256.file(from).hexdigest)

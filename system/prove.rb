@@ -10,7 +10,10 @@ undated = ->(file) { File.exist?(file) ? JSON.parse(File.read(file)).except("che
 
 old = Dir.mktmpdir do |folder|
   $move, $changes = Proof.certify(out: folder)
-  Dir["#{folder}/**/*.json"].filter_map do |fresh|
+  # What was not made this time is no longer true.
+  gone = Dir[File.join(Proof::ROOT, "reports/certificates/*.json")].reject { |file| File.exist?(File.join(folder, "certificates", File.basename(file))) }
+  FileUtils.rm(gone)
+  gone.map { |file| File.basename(file) } + Dir["#{folder}/**/*.json"].filter_map do |fresh|
     committed = File.join(Proof::ROOT, "reports", fresh.delete_prefix("#{folder}/"))
     next if undated.(fresh) == undated.(committed)
 
@@ -19,7 +22,7 @@ old = Dir.mktmpdir do |folder|
     File.basename(committed)
   end
 end
-puts old.empty? ? "the committed certificates say the same" : "written anew, because they differed: #{old.join(", ")}"
+puts old.empty? ? "the committed certificates say the same" : "written anew or removed, because they differed: #{old.join(", ")}"
 
 chain = $changes.map { |change| [change[:before], change[:rulebook]] } == HISTORY.each_cons(2).map { |pair| pair.map { |version| version["id"] } }
 # The other way round, by trying: 60,000 applicants for each change, and none outside what its reason names gets another answer.

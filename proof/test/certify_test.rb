@@ -37,17 +37,31 @@ class CertifyTest < Minitest::Test
     Dir.mktmpdir do |folder|
       wrong = File.join(folder, "wrong.json")
       File.write(wrong, one_dollar_less)
-      old, new = [-> { Proof.legacy }, -> { Proof.service(wrong) }].map { |job| Thread.new(&job) }.map { |thread| Underpin::Diagram.from(thread.value) }
-      certificate = Proof.certificate(old, new, wrong)
+      traced = [-> { Proof.legacy }, -> { Proof.service(wrong) }].map { |job| Thread.new(&job) }.map(&:value)
+      certificate = Proof.certificate(*traced.map { |tree| Underpin::Diagram.from(tree) }, wrong)
 
       refute certificate[:equal]
       assert_equal 750_000, certificate[:witness][:facts][:payroll]
       assert_equal %i[accept refer], certificate[:witness].values_at(:before, :after).map { |answer| answer[:outcome] }
       assert_equal [%w[accept refer]], certificate[:summary].map { |kind| kind.values_at(:from, :to) }.uniq
+      assert_no_repair_is_certified(folder, *traced)
     end
   end
 
   private
+
+  # The same service on both sides of a repair: such a list would show the repair and be silent about the dollar.
+  def assert_no_repair_is_certified(folder, old, wrong)
+    stale = File.join(folder, "certificates/from_before.json")
+    Proof.write(stale, {})
+    move, changes = nil
+    capture_io { move, changes = Proof.certify(out: folder, traced: [old, [wrong, wrong]]) }
+
+    refute move[:equal]
+    assert_empty changes
+    assert_path_exists File.join(folder, "certificate.json")
+    assert_empty Dir[File.join(folder, "certificates/*")]
+  end
 
   def one_dollar_less
     bytes = File.read(Proof::RULEBOOKS.first)
