@@ -1,0 +1,716 @@
+{
+  "schema": [
+    {
+      "name": "carrier",
+      "values": [
+        "velloway",
+        "larkmoor"
+      ],
+      "missing": false
+    },
+    {
+      "name": "line",
+      "values": [
+        "bop",
+        "gl",
+        "wc",
+        "auto"
+      ],
+      "missing": false
+    },
+    {
+      "name": "state",
+      "values": [
+        "CA",
+        "FL",
+        "IL",
+        "OH",
+        "TX"
+      ],
+      "missing": false
+    },
+    {
+      "name": "class_code",
+      "values": [
+        "2022-541110",
+        "2022-541511",
+        "2022-513210",
+        "2022-449210",
+        "2022-455219",
+        "2022-456110",
+        "2022-458110",
+        "2022-459999",
+        "2022-459991",
+        "2022-457110",
+        "2022-722511",
+        "2022-722410",
+        "2022-812112",
+        "2022-238220",
+        "2017-453998",
+        "2017-511210",
+        "2017-447110",
+        "unknown"
+      ],
+      "missing": false
+    },
+    {
+      "name": "kind",
+      "values": [
+        "new_business",
+        "renewal"
+      ],
+      "missing": false
+    },
+    {
+      "name": "quoted_on",
+      "from": 2451545,
+      "to": 2488069,
+      "missing": false
+    },
+    {
+      "name": "effective_on",
+      "from": 2451545,
+      "to": 2488069,
+      "missing": false
+    },
+    {
+      "name": "revenue",
+      "from": 0,
+      "to": 1000000000,
+      "missing": true
+    },
+    {
+      "name": "employees",
+      "from": 0,
+      "to": 100000,
+      "missing": true
+    },
+    {
+      "name": "loss_count_3y",
+      "from": 0,
+      "to": 100000,
+      "missing": true
+    },
+    {
+      "name": "loss_total_3y",
+      "from": 0,
+      "to": 1000000000,
+      "missing": true
+    }
+  ],
+  "rulebook": {
+    "version": 1,
+    "classes": {
+      "2022-541110": [
+        "541110"
+      ],
+      "2022-541511": [
+        "541511"
+      ],
+      "2022-513210": [
+        "513210"
+      ],
+      "2022-449210": [
+        "449210"
+      ],
+      "2022-455219": [
+        "455219"
+      ],
+      "2022-456110": [
+        "456110"
+      ],
+      "2022-458110": [
+        "458110"
+      ],
+      "2022-459999": [
+        "459999"
+      ],
+      "2022-459991": [
+        "459991"
+      ],
+      "2022-457110": [
+        "457110"
+      ],
+      "2022-722511": [
+        "722511"
+      ],
+      "2022-722410": [
+        "722410"
+      ],
+      "2022-812112": [
+        "812112"
+      ],
+      "2022-238220": [
+        "238220"
+      ],
+      "2017-453998": [
+        "459999"
+      ],
+      "2017-511210": [
+        "513210"
+      ],
+      "2017-447110": [
+        "457110"
+      ],
+      "unknown": [
+        "unknown"
+      ]
+    },
+    "carriers": {
+      "velloway": [
+        {
+          "then": {
+            "field": null,
+            "outcome": "not_offered",
+            "reason": "line_not_written"
+          },
+          "when": [
+            {
+              "field": "line",
+              "not_in": [
+                "bop",
+                "gl"
+              ]
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": null,
+            "outcome": "not_offered",
+            "reason": "state_not_written"
+          },
+          "when": [
+            {
+              "field": "state",
+              "in": [
+                "CA"
+              ]
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": null,
+            "outcome": "not_offered",
+            "reason": "state_not_open_yet"
+          },
+          "when": [
+            {
+              "field": "state",
+              "in": [
+                "FL"
+              ]
+            },
+            {
+              "before": "2027-01-01",
+              "field": "quoted_on"
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": "revenue",
+            "outcome": "needs_answer",
+            "reason": "answer_missing"
+          },
+          "when": [
+            {
+              "field": "revenue",
+              "missing": true
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": "employees",
+            "outcome": "needs_answer",
+            "reason": "answer_missing"
+          },
+          "when": [
+            {
+              "field": "employees",
+              "missing": true
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": null,
+            "outcome": "decline",
+            "reason": "class_outside_appetite"
+          },
+          "when": [
+            {
+              "field": "class",
+              "not_in": [
+                "541110",
+                "541511",
+                "449210",
+                "455219",
+                "456110",
+                "458110",
+                "459999",
+                "238220"
+              ]
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": null,
+            "outcome": "decline",
+            "reason": "revenue_too_high"
+          },
+          "when": [
+            {
+              "above": 5000000,
+              "field": "revenue"
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": null,
+            "outcome": "decline",
+            "reason": "too_many_employees"
+          },
+          "when": [
+            {
+              "above": 50,
+              "field": "employees"
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": null,
+            "outcome": "decline",
+            "reason": "crew_too_large"
+          },
+          "when": [
+            {
+              "field": "class",
+              "in": [
+                "238220"
+              ]
+            },
+            {
+              "above": 15,
+              "field": "employees"
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": null,
+            "outcome": "accept",
+            "reason": "within_appetite"
+          },
+          "when": []
+        }
+      ],
+      "larkmoor": [
+        {
+          "then": {
+            "field": null,
+            "outcome": "not_offered",
+            "reason": "line_not_written"
+          },
+          "when": [
+            {
+              "field": "line",
+              "not_in": [
+                "bop",
+                "gl",
+                "wc"
+              ]
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": null,
+            "outcome": "not_offered",
+            "reason": "state_not_written"
+          },
+          "when": [
+            {
+              "field": "line",
+              "in": [
+                "wc"
+              ]
+            },
+            {
+              "field": "state",
+              "in": [
+                "OH"
+              ]
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": "class_code",
+            "outcome": "needs_answer",
+            "reason": "class_unknown"
+          },
+          "when": [
+            {
+              "field": "class",
+              "in": [
+                "unknown"
+              ]
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": "revenue",
+            "outcome": "needs_answer",
+            "reason": "answer_missing"
+          },
+          "when": [
+            {
+              "field": "revenue",
+              "missing": true
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": "loss_count_3y",
+            "outcome": "needs_answer",
+            "reason": "answer_missing"
+          },
+          "when": [
+            {
+              "field": "loss_count_3y",
+              "missing": true
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": "loss_total_3y",
+            "outcome": "needs_answer",
+            "reason": "answer_missing"
+          },
+          "when": [
+            {
+              "field": "loss_total_3y",
+              "missing": true
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": null,
+            "outcome": "decline",
+            "reason": "class_excluded"
+          },
+          "when": [
+            {
+              "field": "class",
+              "in": [
+                "722410",
+                "459991"
+              ]
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": null,
+            "outcome": "decline",
+            "reason": "class_outside_appetite"
+          },
+          "when": [
+            {
+              "field": "class",
+              "not_in": [
+                "449210",
+                "455219",
+                "456110",
+                "457110",
+                "458110",
+                "459991",
+                "459999",
+                "722511",
+                "722410",
+                "541110",
+                "541511",
+                "812112"
+              ]
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": null,
+            "outcome": "decline",
+            "reason": "too_many_losses"
+          },
+          "when": [
+            {
+              "above": 2,
+              "field": "loss_count_3y"
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": null,
+            "outcome": "decline",
+            "reason": "losses_too_large"
+          },
+          "when": [
+            {
+              "above": 20000,
+              "field": "loss_total_3y"
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": null,
+            "outcome": "decline",
+            "reason": "revenue_too_high"
+          },
+          "when": [
+            {
+              "above": 10000999,
+              "field": "revenue"
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": null,
+            "outcome": "refer",
+            "reason": "revenue_needs_review"
+          },
+          "when": [
+            {
+              "above": 5000999,
+              "field": "revenue"
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": null,
+            "outcome": "accept",
+            "reason": "within_appetite"
+          },
+          "when": []
+        }
+      ]
+    }
+  },
+  "presets": [
+    {
+      "number": 5,
+      "version": 6,
+      "carrier": "velloway",
+      "reason": "Revenue of exactly 5,000,000 passed; the limit is below 5,000,000.",
+      "classes": {},
+      "at": 6,
+      "remove": 1,
+      "insert": [
+        {
+          "then": {
+            "field": null,
+            "outcome": "decline",
+            "reason": "revenue_too_high"
+          },
+          "when": [
+            {
+              "at_least": 5000000,
+              "field": "revenue"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "version": 4,
+      "carrier": "velloway",
+      "reason": "The class list still held the 2017 code of software publishers; now it holds the 2022 code.",
+      "classes": {},
+      "at": 5,
+      "remove": 1,
+      "insert": [
+        {
+          "then": {
+            "field": null,
+            "outcome": "decline",
+            "reason": "class_outside_appetite"
+          },
+          "when": [
+            {
+              "field": "class",
+              "not_in": [
+                "541110",
+                "541511",
+                "449210",
+                "455219",
+                "456110",
+                "458110",
+                "459999",
+                "238220",
+                "513210"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": 12,
+      "version": 13,
+      "carrier": "velloway",
+      "reason": "The opening of Florida was tested with the day of the quote; now with the day the policy starts, and by kind.",
+      "classes": {},
+      "at": 2,
+      "remove": 1,
+      "insert": [
+        {
+          "then": {
+            "field": null,
+            "outcome": "not_offered",
+            "reason": "state_not_open_yet"
+          },
+          "when": [
+            {
+              "field": "state",
+              "in": [
+                "FL"
+              ]
+            },
+            {
+              "before": "2027-01-01",
+              "field": "effective_on"
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": null,
+            "outcome": "not_offered",
+            "reason": "state_not_open_yet"
+          },
+          "when": [
+            {
+              "field": "state",
+              "in": [
+                "FL"
+              ]
+            },
+            {
+              "field": "kind",
+              "in": [
+                "renewal"
+              ]
+            },
+            {
+              "before": "2027-03-01",
+              "field": "effective_on"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "version": 7,
+      "carrier": "larkmoor",
+      "reason": "Revenue was cut to whole thousands before the test; now whole dollars are compared.",
+      "classes": {},
+      "at": 10,
+      "remove": 2,
+      "insert": [
+        {
+          "then": {
+            "field": null,
+            "outcome": "decline",
+            "reason": "revenue_too_high"
+          },
+          "when": [
+            {
+              "above": 10000000,
+              "field": "revenue"
+            }
+          ]
+        },
+        {
+          "then": {
+            "field": null,
+            "outcome": "refer",
+            "reason": "revenue_needs_review"
+          },
+          "when": [
+            {
+              "above": 5000000,
+              "field": "revenue"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": 1,
+      "version": 2,
+      "carrier": "velloway",
+      "reason": "A split 2017 class code stood for one of its parts; now the applicant is asked which one it is.",
+      "classes": {
+        "2017-453998": [
+          "455219",
+          "459991",
+          "459999"
+        ]
+      }
+    }
+  ],
+  "applicant": {
+    "carrier": "velloway",
+    "line": "bop",
+    "state": "IL",
+    "class_code": "2022-541110",
+    "kind": "new_business",
+    "quoted_on": 2461438,
+    "effective_on": 2461480,
+    "revenue": 800000,
+    "employees": 8,
+    "loss_count_3y": 0,
+    "loss_total_3y": 0
+  },
+  "literals": [
+    0,
+    1,
+    2,
+    15,
+    50,
+    80,
+    100,
+    500,
+    1000,
+    2027,
+    5000,
+    10000,
+    20000,
+    100000,
+    2451545,
+    2488069,
+    5000000,
+    50000000,
+    1000000000
+  ],
+  "whole": {
+    "carriers": 6,
+    "states": 10,
+    "class_codes": 92,
+    "fields": 24
+  }
+}
