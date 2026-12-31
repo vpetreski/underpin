@@ -1,0 +1,12 @@
+inherit_gem:
+  rubocop-rails-omakase: rubocop.yml
+
+AllCops:
+  TargetRubyVersion: 3.4
+  Exclude:
+    - "tmp/**/*"
+    - "vendor/**/*"
+
+# The rest of the repository writes [1, 2], so this part does as well.
+Layout/SpaceInsideArrayLiteralBrackets:
+  EnforcedStyle: no_space

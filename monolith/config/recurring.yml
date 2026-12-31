@@ -1,0 +1,13 @@
+shared: &shared
+  relay_outbox:
+    class: Access::RelayJob
+    schedule: every 2 seconds
+  compare_shadow_answers:
+    class: Quoting::CompareJob
+    schedule: every 2 seconds
+  clear_finished_jobs:
+    command: "SolidQueue::Job.clear_finished_in_batches"
+    schedule: every hour at minute 12
+
+development: *shared
+production: *shared

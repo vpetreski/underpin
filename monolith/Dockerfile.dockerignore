@@ -1,0 +1,7 @@
+*
+!monolith
+!prover/lib
+!appetite
+!reports
+monolith/log
+monolith/tmp
