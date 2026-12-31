@@ -92,3 +92,18 @@ the service. The check and the step are one transaction. `spec/` holds the model
 ## Results
 
 `reports/results.json`: one key per check, each `{ "pass": true, "command": "...", "at": "..." }`. `drill` also has `requests` and `failed`.
+
+## Tokens and agents
+
+Every token is signed by the monolith, has one audience and lives for minutes. None is worth anything after the session it came from has ended.
+
+| Audience | Who holds it | How to get it | Can lead to a bind |
+|---|---|---|---|
+| `underpin:v1`, `underpin:v2` | the person's own programs | `POST /session/token` with `audience` | with a confirmation from the web app |
+| the address of the agents' server (`AGENTS_URL`) | an agent, handed over by the person | `POST /session/token` with `audience=agents`, `agent`, and `scope` to give less than everything | never |
+| `underpin:v2`, with `act` | the agents' server, for one call | `POST /oauth/token` (RFC 8693) with the token above as `subject_token` | never |
+
+- A token names an agent (`may_act`) if, and only if, it is for the agents' server. Such a token opens no API. Only that agent can exchange it, with its own secret, for scopes that the person gave it and the agency allows it.
+- An exchanged token cannot be exchanged again. No scope for a bind can be had through the exchange, and the bind refuses every token with `act`.
+- `agents/` speaks MCP 2026-07-28 and calls API v2. It binds nothing: it returns the address of the page on which the person can.
+- `GET /api/v2/applications/{id}/appetite` says what the six carriers think, without asking them for a price.

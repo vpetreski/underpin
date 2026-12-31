@@ -40,7 +40,7 @@ module Access
       private
 
       def subject(token)
-        claims = Tokens.claims(token, audience: :v2)
+        claims = Tokens.claims(token, audience: :agents)
         raise Error.new("invalid_grant", "A token of an agent cannot be exchanged again.") if claims.key?("act")
 
         claims

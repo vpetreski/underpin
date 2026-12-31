@@ -60,11 +60,12 @@ form = URI.encode_www_form(agency: "harbor", email: harbor["email"], password: h
 signed_in = browser.("Post", "/sign_in", {}, form)
 fail!("sign-in answered #{signed_in.code}") unless signed_in.code == "302"
 csrf = browser.("Get", "/").body[/name="csrf-token" content="([^"]+)"/, 1]
-person = JSON.parse(browser.("Post", "/session/token", { "X-CSRF-Token" => csrf }, "audience=v2&agent=quoting-agent").body).fetch("access_token")
+token = ->(words) { JSON.parse(browser.("Post", "/session/token", { "X-CSRF-Token" => csrf }, words).body).fetch("access_token") }
+person = token.("audience=v2")
 
 exchange = Net::HTTP::Post.new("/oauth/token")
 exchange.basic_auth("quoting-agent", harbor["agent_secret"])
-exchange.set_form_data(grant_type: "urn:ietf:params:oauth:grant-type:token-exchange", subject_token: person, audience: "underpin:v2",
+exchange.set_form_data(grant_type: "urn:ietf:params:oauth:grant-type:token-exchange", subject_token: token.("audience=agents&agent=quoting-agent"), audience: "underpin:v2",
                        subject_token_type: "urn:ietf:params:oauth:token-type:access_token", scope: "applications:write quotes:run quotes:read")
 agent = JSON.parse(Net::HTTP.start("127.0.0.1", Integer(PORT)) { |http| http.request(exchange) }.body).fetch("access_token")
 step "a person signed in and the agent exchanged a token"

@@ -21,6 +21,8 @@ class V2Test < ActionDispatch::IntegrationTest
     id = application.fetch("id")
     call(:get, "/applications/{id}", 200, id:)
     call(:patch, "/applications/{id}", 200, id:, body: { revenue: 700_000 })
+    assert_equal "accept", call(:get, "/applications/{id}/appetite", 200, id:).fetch("carriers").find { |row| row["carrier"] == "larkmoor" }["outcome"]
+    assert_empty within(@agency) { Quoting::QuoteRequest.all.to_a }, "reading the appetite asks nobody for a price"
     call(:post, "/applications/{id}/quotes", 202, id:, body: { cover_limit: 1_000_000 })
     run_outbox(@agency)
     quote = call(:get, "/applications/{id}/quotes", 200, id:).fetch("quotes").find { |row| row["carrier"] == "larkmoor" }
@@ -72,7 +74,7 @@ class V2Test < ActionDispatch::IntegrationTest
 
   def refusals(id, quote_id, confirmation)
     agent = agent_token(@agency, scope: "policies:read")
-    paths = { "/applications" => [:post], "/applications/{id}" => %i[get patch], "/applications/{id}/quotes" => %i[get post], "/quotes/{id}" => [:get],
+    paths = { "/applications" => [:post], "/applications/{id}" => %i[get patch], "/applications/{id}/appetite" => [:get], "/applications/{id}/quotes" => %i[get post], "/quotes/{id}" => [:get],
               "/quotes/{id}/bind" => [:post], "/policies/{id}" => [:get] }
     paths.each do |path, methods|
       methods.each do |method|
@@ -85,6 +87,9 @@ class V2Test < ActionDispatch::IntegrationTest
     call(:post, "/applications", 422, body: restaurant(revenue: "a lot"))
     call(:patch, "/applications/{id}", 422, id:, body: { revenue: -1 })
     call(:post, "/applications/{id}/quotes", 422, id:, body: { cover_limit: 3 })
+    late = make_application(@agency).id
+    within(@agency) { Intake::Submission.where(id: late).update_all(effective_on: 2.days.ago) }
+    call(:get, "/applications/{id}/appetite", 409, id: late)
     key = SecureRandom.uuid
     call(:post, "/applications", 201, body: restaurant, key:)
     call(:post, "/quotes/{id}/bind", 422, id: quote_id, body: { confirmation: }, key:)

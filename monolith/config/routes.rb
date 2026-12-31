@@ -18,6 +18,7 @@ Rails.application.routes.draw do
       post "applications", to: "applications#create"
       get "applications/:id", to: "applications#show"
       patch "applications/:id", to: "applications#update"
+      get "applications/:id/appetite", to: "quotes#appetite"
       post "applications/:id/quotes", to: "quotes#create"
       get "applications/:id/quotes", to: "quotes#index"
       get "quotes/:id", to: "quotes#show"

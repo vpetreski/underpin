@@ -27,6 +27,7 @@ What a pack shows to the others lies in its `app/public`. Packwerk refuses every
 - **No transaction is open while the network is asked.** The appetite client refuses to run inside one.
 - **There is one bind,** `Policies::Bind`. v1, v2 and the web app all call it. It wants a person with a live session, and a confirmation that the web app signed for
   this quote, premium, cover, version and expiry. A token with `act` never binds.
+- **A person's token for an agent is for the agents' server** (`agents/`) and opens nothing here. The exchange turns it into one for v2. `docs/contracts.md` has the table.
 - **Roles are given by the owner of the tables.** The application can read `users` and not write it.
 - **Locks are taken in one order:** application, switch, decision, quote. The audit entry comes last.
 - **A decision and a quote belong to a version of the application.** Every changed answer makes a new version; nothing has to be deleted.
@@ -39,6 +40,8 @@ What a pack shows to the others lies in its `app/public`. Packwerk refuses every
 | `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USER`, `DATABASE_PASSWORD` | migrations run as `underpin_owner`, everything else as `underpin_app`; `db/roles.sql` makes both |
 | `APPETITE_URL` | the extracted service |
 | `TOKEN_SIGNING_KEY` | an EC key (P-256) in PEM; needed in production, made at start elsewhere |
+| `AGENTS_URL` | the address of the agents' server, the audience of a token for an agent; the same value as there. `http://localhost:7580/mcp` without it |
+| `AGENT_SECRET` | for `db:seed`: the secret of the agent `quoting-agent`; made up and printed without it |
 | `OPERATOR`, `OPERATOR_PASSWORD` | for the switch commands: who moves it. The password is asked for at a terminal |
 | `SECRET_KEY_BASE` | as in every Rails application |
 | `ASSUME_SSL` | `0` for production mode without https, to try things at home |

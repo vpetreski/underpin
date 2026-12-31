@@ -109,6 +109,37 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
+  /applications/{id}/appetite:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      summary: What the six carriers think of the applicant. Nobody is asked for a price
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Opinions" }
+        "401":
+          description: NoToken
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "404":
+          description: Unknown
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "409":
+          description: Conflict
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
   /applications/{id}/quotes:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -384,6 +415,25 @@ components:
       properties:
         cover_limit: { enum: [500000, 1000000, 2000000], default: 1000000 }
         deductible: { enum: [500, 1000, 2500, 5000], default: 1000 }
+    Opinions:
+      type: object
+      additionalProperties: false
+      required: [carriers]
+      properties:
+        carriers:
+          type: array
+          minItems: 6
+          maxItems: 6
+          items:
+            type: object
+            additionalProperties: false
+            required: [carrier, outcome, field, reason, rulebook]
+            properties:
+              carrier: { enum: [larkmoor, quillhaven, dunmarrow, fennimoor, velloway, tarnsey] }
+              outcome: { enum: [accept, refer, decline, not_offered, needs_answer] }
+              field: { type: [string, "null"], description: The answer that is missing }
+              reason: { type: string }
+              rulebook: { type: string, pattern: "^[0-9a-f]{64}$" }
     Appetite:
       type: object
       additionalProperties: false

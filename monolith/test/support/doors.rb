@@ -10,9 +10,12 @@ ActionDispatch::RequestEncoder.register_encoder :problem, response_parser: ->(bo
 module Doors
   def person_token(agency, audience, agent: nil) = Access::Tokens.for_person(agency.actor, audience:, agent:)
 
+  # What a person hands to the agent: good at the agents' server and at no door here.
+  def handed_token(agency, agent: agency.client_id) = person_token(agency, :agents, agent:)
+
   # The way an agent really gets its token: over HTTP, with its own secret.
   def agent_token(agency, scope: Access::Actor::AGENT_SCOPES.join(" "))
-    post "/oauth/token", params: { grant_type: Access::TokenExchange::GRANT, subject_token: person_token(agency, :v2, agent: agency.client_id),
+    post "/oauth/token", params: { grant_type: Access::TokenExchange::GRANT, subject_token: handed_token(agency),
                                    subject_token_type: Access::TokenExchange::ACCESS_TOKEN, audience: "underpin:v2", scope: },
                          headers: { "Authorization" => ActionController::HttpAuthentication::Basic.encode_credentials(agency.client_id, agency.client_secret) }
     assert_response :ok
