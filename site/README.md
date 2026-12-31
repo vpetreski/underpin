@@ -30,7 +30,7 @@ After a change to those files: `ruby cut/cut.rb`, then the test.
 | `ruby/desk.rb` | what the page asks of Ruby: a proof, a section, simulated requests, the bound |
 | `ruby/date.rb`, `ruby/json.rb` | stand-ins for two libraries that are not in the 18 MB file; tested against the real ones |
 | `src/worker.js` | loads Ruby and answers messages |
-| `src/ruby-worker.js` | the page's end of it; ends a call that takes longer than 20 seconds |
+| `src/ruby-worker.js` | the page's end of it; ends a call that takes longer than 30 seconds |
 | `src/app.js` | the page: rulebook, proof, applicant, lever |
 | `src/rules.js`, `src/section.js`, `src/scene.js`, `src/lever.js` | drawing |
 | `build.mjs` | puts it together; nothing is bundled |
