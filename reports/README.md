@@ -12,7 +12,7 @@ as it was. So the keys can be from different days. `./underpin COMMAND` makes an
 | `lambda_emulator` | `test` | The service image, started as Lambda starts it, in AWS's runtime interface emulator: every rulebook, and one that does not exist. Not AWS itself |
 | `tests` | `test` | Every fast suite and its seconds, all at the same time on one machine |
 | `one_dollar_locks_the_switch` | `break` | One number in one rule changed by one, with a service of its own that runs it. The lever has to refuse before and after a new proof, and to move once the dollar is back |
-| `shadow_bound` | `drill` or `shadow` | Real requests answered by the legacy code and compared with the service afterwards, for each carrier over both agencies. `at_most`: the share of wrong answers that is excluded with 95 % confidence, if requests are independent and the rate is constant |
+| `shadow_bound` | `drill` or `shadow` | Real requests answered by the legacy code and compared with the service afterwards, for each carrier over both agencies. `requests`: those the service answered. `at_most`: more wrong answers than this share are excluded with 95 % confidence, if requests are independent and the rate is constant. `answered_in_a_row`: answers since the last request that got none; a step needs 1,000 |
 | `switch_locked_without_proof` | `drill` | Each time the lever had to refuse on the running system, and the reason it gave |
 | `step_back`, `inflight_after_step_back` | `drill` | All twelve routes one step back at once. The clock starts before the first command and ends with the last decision that was made again, read from the time in its row |
 | `bind_refused_for_agent` | `drill` | An agent with a valid token and a valid confirmation of its person tried to bind |
@@ -35,6 +35,8 @@ as it was. So the keys can be from different days. `./underpin COMMAND` makes an
   itself, with the legacy method or with the approved rulebook. Nothing is sent a second time. Expected refusals, such as the bind of an agent, are not failures; if one of them were allowed, that would be.
 - **Before, during, after.** Ten seconds before a step; the step, at least five seconds; ten seconds after it. The faults last about 25 seconds.
 - **The faults are real processes.** The appetite container is killed. It is replaced by one that needs two seconds for each answer, then by one with another evaluator that is wrong at every limit.
+- **A silence is not a wrong answer.** For each fault `drill.json` counts both: `different_answers`, and `silences` with their reason and how long the caller waited. After a silence the lever is locked
+  until 1,000 requests in a row were answered (`locked_until_answers_came`). Silences outside the faults are listed too, beside the time that answered requests took. A connection has 0.2 seconds to open and the answer 0.5 to come.
 - **The check afterwards** reads the database with SQL of its own. Then it damages the database once for each check, in a transaction that is undone, and each check has to see it.
 
 The numbers are from one machine, named in `machine`, that was also doing other work. They show what a step costs compared with the seconds before it. They do not say how much traffic the system can take.

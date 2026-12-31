@@ -5,7 +5,7 @@
 #                                          and applications. Prints where it is and how to sign in. Again: brings it up to date
 #   ./underpin test [SUITE...]             every fast suite, beside each other
 #   ./underpin prove [certificates]        makes the certificates anew; checks the model of the switch, unless only the first is wanted
-#   ./underpin shadow                      both sides answer, on real requests, until the bound holds
+#   ./underpin shadow                      both sides answer, on real requests, until that is enough for a step
 #   ./underpin switch [AGENCY] [CARRIER]   one step forward, if the lever lets you. "status" instead of an agency: only look
 #   ./underpin back   [AGENCY] [CARRIER]   one step back, always possible
 #   ./underpin break                       changes one dollar in one rule and shows what the lever says

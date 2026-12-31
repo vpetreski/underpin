@@ -54,7 +54,7 @@ class Drill
   def detail(lines) = Array(lines).each { |line| puts "         #{line}" }
 
   def empty!
-    used = @routes.all.any? || @routes.evidence.values.any? { |seen| seen.requests.positive? }
+    used = @routes.all.any? || @routes.evidence.values.any? { |seen| seen.requests.positive? || seen.answered_in_a_row.positive? }
     abort "This database has already seen a move. The drill needs an empty one." if used
   end
 
@@ -114,18 +114,19 @@ class Drill
     started = shown = Load.now
     loop do
       evidence = @routes.evidence
-      return evidence.tap { say "the bound holds after #{(Load.now - started).round} s"; detail(@routes.table) } if yield(evidence)
-      raise "the bound does not hold after #{limit} s: #{evidence.map { |carrier, seen| "#{carrier} #{seen}" }.join("; ")}" if Load.now - started > limit
+      return evidence.tap { say "enough for every carrier after #{(Load.now - started).round} s"; detail(@routes.table) } if yield(evidence)
+      raise "not enough after #{limit} s: #{evidence.map { |carrier, seen| "#{carrier} #{seen}" }.join("; ")}" if Load.now - started > limit
 
       if Load.now - shown > 30
         shown = Load.now
-        say "watching: #{evidence.values.map(&:requests).min} of 4741 requests compared for the slowest carrier, #{evidence.values.sum(&:mismatches)} differ"
+        say "watching: the slowest carrier has #{evidence.values.map(&:requests).min} answers, #{evidence.values.map(&:answered_in_a_row).min} in a row; #{evidence.values.sum(&:mismatches)} differ in all"
       end
       sleep 1
     end
   end
 
   def faults
+    @silences_before = silences(@started)
     fault("the appetite service is killed", "kill appetite", "start appetite")
     fault("a service that needs two seconds", "replace slow", "restore slow")
     fault("another evaluator, wrong at every limit", "replace other", "restore other") do
@@ -135,13 +136,28 @@ class Drill
 
   def fault(name, breaking, mending)
     before = @routes.evidence
+    from = Load.now
     step(name) do
       host(breaking)
       sleep FAULT
       yield if block_given?
       host(mending)
-      { mismatches_counted: difference(before, @routes.evidence) }
+      @healthy = Load.now
+      { different_answers: difference(before, @routes.evidence), silences: silences(from) }
     end
+  end
+
+  # Each request that the service did not answer: how often, why, and how long the caller waited.
+  def silences(from, to = Load.now)
+    @database.rows("select failure, count(*), min(took_ms), percentile_disc(0.5) within group (order by took_ms) half, max(took_ms) from comparisons
+                    where result = 'failed' and created_at between to_timestamp($1) and to_timestamp($2) group by 1 order by 2 desc", [from, to])
+             .to_h { |row| [row["failure"], { times: row["count"], shortest_ms: row["min"], half_within_ms: row["half"], longest_ms: row["max"] }] }
+  end
+
+  # The same clock for the requests that were answered, to compare with.
+  def answers_took
+    @database.rows("select count(*) times, percentile_disc(array[0.5, 0.95, 0.99, 1]) within group (order by took_ms) ms from comparisons where result <> 'failed'")
+             .first.then { |row| { times: row["times"], half_95_99_all_within_ms: row["ms"] } }
   end
 
   def difference(before, after) = after.to_h { |carrier, seen| [carrier, seen.mismatches - before[carrier].mismatches] }.reject { |_, number| number.zero? }
@@ -153,6 +169,7 @@ class Drill
       command = Load.now
       moved!(@routes.move(:back, "service"))
       moved = Load.now - command
+      locked_by_silence
       sleep 0.2 until undecided.zero? || Load.now - command > 600
       @again = decided_again(command).merge(seconds_for_the_command: moved.round(2), steps_open_at_the_client: open, left: undecided)
     end
@@ -172,33 +189,33 @@ class Drill
     { **row.slice("decisions", "applications", "by_the_first_rules", "changed").transform_keys(&:to_sym), seconds_to_the_last: (row["last"] - command).round(2) }
   end
 
-  # A carrier whose failures were counted during the faults stays locked. One with a stray failure may need more traffic
-  # first; if fifteen minutes are not enough, it stays locked too, and the results name it.
+  # Right after the faults the lever is locked for each carrier that was asked and got no answer. The service is healthy again,
+  # but nobody can unlock the lever. A thousand answers in a row do.
+  def locked_by_silence
+    silent = @routes.evidence.reject { |_, seen| seen.answers? }.keys
+    raise "no carrier was locked by the faults" if silent.empty?
+
+    silent.each { |carrier| refused!("#{carrier} forward again, soon after its silences", "too_silent", @lever.forward("harbor", carrier, "canary")) }
+    @unlocked = { carriers: silent }
+  end
+
   def forward_again
-    say "forward again; what the traffic says now:"
+    say "what the traffic says after the faults:"
     detail(@routes.table)
-    @locked, open = @routes.evidence.partition { |_, seen| seen.mismatches > 3 }.map { |some| some.map(&:first) }
-    @locked.each { |carrier| refused!("#{carrier} to the service, after its failures", "bound_too_high", @lever.forward("harbor", carrier, "canary")) }
-    raise "no carrier can go forward again" if open.empty?
-
-    waited = Load.now
-    sleep 5 until (still = @routes.evidence.slice(*open).reject { |_, seen| seen.holds? }.keys).empty? || Load.now - waited > 900
-    still.each { |carrier| say "#{carrier} stays locked: #{@routes.evidence[carrier].requests} compared, #{@routes.evidence[carrier].mismatches} differ or failed" }
-    @locked += still
-    @open = open -= still
-    raise "no carrier can go forward again" if open.empty?
-
-    step("forward again, #{open.size} carriers") { moved!(@routes.move(:forward, "canary", routes: @routes.every(open))) }
+    watch(limit: 900) { |evidence| evidence.values.all?(&:holds?) }
+    @unlocked.merge!(seconds_after_the_last_fault: (Load.now - @healthy).round, silences_meanwhile: silences(@healthy))
+    detail("silences since the last fault: #{@unlocked[:silences_meanwhile]}")
+    step("forward again, all twelve routes") { moved!(@routes.move(:forward, "canary")) }
   end
 
   # v02 asks an applicant with a split old class code which class it is. That changes answers, so a person has to agree.
   def mend_a_rule
     change = ->(agency, carrier) { @lever.rulebook(agency, carrier, Rules::FIRST, Rules::SECOND) }
-    Lever::AGENCIES.each { |agency| refused!("new rules in #{agency} before anybody has approved them", "changes_not_approved", change.(agency, @open.first)) }
+    Lever::AGENCIES.each { |agency| refused!("new rules in #{agency} before anybody has approved them", "changes_not_approved", change.(agency, Lever::CARRIERS.first)) }
     @journeys.rulebooks = [Rules::FIRST, Rules::SECOND]
-    step("the mended rule, approved by a person, for #{@open.size} carriers") do
+    step("the mended rule, approved by a person, all twelve routes") do
       Lever::AGENCIES.each { |agency| @journeys.person(agency, "rules_approver").sign_in.approve(Rules::SECOND) }
-      moved!(@routes.every(@open).to_h { |agency, carrier| [[agency, carrier], change.(agency, carrier)] })
+      moved!(@routes.every.to_h { |agency, carrier| [[agency, carrier], change.(agency, carrier)] })
     end
     sleep FAULT
   end
@@ -238,7 +255,7 @@ class Drill
     failures = log.failures.group_by { |request| [request.kind, request.failure] }.map { |(kind, failure), some| { kind:, failure:, times: some.size, first_at_second: (some.first.due - @started).round } }
     failed = log.failures.size
     results = {
-      shadow_bound: { pass: @shadow.values.all?(&:holds?), carriers: @shadow.transform_values { |seen| { requests: seen.requests, mismatches: seen.mismatches, at_most: seen.bound.round(6) } } },
+      shadow_bound: { pass: @shadow.values.all?(&:holds?), carriers: @shadow.transform_values(&:facts) },
       switch_locked_without_proof: { pass: @refusals.all? { |refusal| refusal[:pass] }, refused: @refusals },
       step_back: { pass: @again[:left].zero? && whole.(:quotes_keep_their_answer), routes: 12, seconds_for_the_command: @again[:seconds_for_the_command], quotes_kept: found[:quotes_keep_their_answer][:looked_at] },
       inflight_after_step_back: { pass: @again[:left].zero? && @again[:by_the_first_rules] == @again[:decisions] && @again[:changed].zero? && whole.(:everybody_is_decided), **@again },
@@ -248,10 +265,10 @@ class Drill
     }
     pass = failed.zero? && blind.empty? && @drained && found.values.all? { |one| one[:wrong].empty? } && results.values.all? { |one| one[:pass] }
     results[:drill] = { pass:, requests: log.all.size, failed:, seconds: seconds.round, new_businesses_a_second: RATE, answers_compared: counts[:answers],
-                        policies: found[:nobody_is_bound_twice][:looked_at], locked_after_the_faults: @locked, **Log.summary(log.all).slice(:p50_ms, :p95_ms, :p99_ms, :max_ms) }
+                        policies: found[:nobody_is_bound_twice][:looked_at], locked_until_answers_came: @unlocked, **Log.summary(log.all).slice(:p50_ms, :p95_ms, :p99_ms, :max_ms) }
     details = { steps: @steps.map { |one| { name: one.name, at_second: (one.from - @started).round, seconds: (one.to - one.from).round(2), **one.facts, **spans(one) } },
                 kinds: log.all.group_by(&:kind).transform_values { |some| Log.summary(some) }, failures:, counts:, database: found.transform_values { |one| { **one, wrong: one[:wrong].first(20) } },
-                blind:, drained: @drained }
+                blind:, drained: @drained, silences_before_the_faults: @silences_before, silences_after_the_faults: silences(@healthy), answers_took: answers_took }
     FileUtils.mkdir_p("/tmp/out")
     File.write("/tmp/out/results.json", JSON.generate(results))
     File.write("/tmp/out/drill.json", "#{JSON.pretty_generate(details)}\n")

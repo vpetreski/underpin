@@ -23,10 +23,10 @@ sleep 10 while (enough = routes.evidence.values.all?(&:holds?)) == false && Load
 load.finish
 journeys.close
 evidence = routes.evidence
-puts routes.table, "", enough ? "The bound holds for every carrier. ./underpin switch takes the next step." : "The bound does not hold for every carrier."
+puts routes.table, "", enough ? "Enough for every carrier. ./underpin switch takes the next step." : "Not enough yet for every carrier."
 FileUtils.mkdir_p("/tmp/out")
 File.write("/tmp/out/results.json", JSON.generate(
   shadow_bound: { pass: enough && journeys.log.failures.empty?, requests_sent: journeys.log.all.size, requests_failed: journeys.log.failures.size,
-                  carriers: evidence.transform_values { |seen| { requests: seen.requests, mismatches: seen.mismatches, at_most: seen.bound.round(6) } } }
+                  carriers: evidence.transform_values(&:facts) }
 ))
 exit(enough ? 0 : 1)
