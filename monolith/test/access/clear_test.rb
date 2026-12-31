@@ -19,6 +19,7 @@ class ClearTest < ActiveSupport::TestCase
       assert_equal ["old, not done", "young", "young, not done"], Access::OutboxEvent.pluck(:topic).sort
       assert_equal ["young"], Access::IdempotencyKey.pluck(:key)
       assert_equal [false, true, true], [Access::Session.exists?(token_digest: "old"), Access::Session.exists?(token_digest: "young"), Access::Session.exists?(id: agency.actor.session_id)]
+      Access::OutboxEvent.delete_all # nobody listens to these topics, and the jobs of the smoke run read this database too
     end
   end
 end

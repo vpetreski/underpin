@@ -75,6 +75,8 @@ jobs:
           cache-to: type=gha,scope=appetite-test,mode=max
           provenance: false
       - run: ./underpin test ${{ matrix.suite }}
+      - if: failure()
+        run: cat .underpin/logs/test-*.log
 
   # The certificates in reports/ are made again from the code of this change and have to say the same.
   certificates:
