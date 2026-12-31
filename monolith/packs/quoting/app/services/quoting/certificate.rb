@@ -11,6 +11,14 @@ module Quoting
 
       # One rulebook against the next. `before` names the one it was compared with.
       def of_change(rulebook) = rulebook.to_s.match?(/\A\h{64}\z/) ? new(File.join(Rails.configuration.x.proof[:changes], "#{rulebook}.json")) : new(nil)
+
+      # Whether what a route is pinned to is still proved here. The service is not asked: an answer from another evaluator
+      # than the pinned one is refused anyway.
+      def holds_for?(rulebook, evaluator_source)
+        first = rulebook == Rulebook.legacy_id
+        certificate = first ? of_the_move : of_change(rulebook)
+        certificate.rulebook == rulebook && (certificate.equal? || !first) && certificate.problems(running: evaluator_source).empty?
+      end
     end
 
     def initialize(path)

@@ -130,7 +130,7 @@ run "alarms" {
   }
 
   assert {
-    condition     = toset(keys(aws_cloudwatch_metric_alarm.event)) == toset(["mismatch", "timeout", "switch-back", "switch-unproved", "switch-silent"])
+    condition     = toset(keys(aws_cloudwatch_metric_alarm.event)) == toset(["different", "failed", "switch-back", "switch-unproved", "switch-silent"])
     error_message = "ALARMS: an event of the move has no alarm."
   }
 
@@ -142,8 +142,8 @@ run "alarms" {
   }
 
   assert {
-    condition     = aws_cloudwatch_metric_alarm.event["mismatch"].threshold == 1 && aws_cloudwatch_metric_alarm.event["switch-silent"].treat_missing_data == "breaching"
-    error_message = "ALARMS: one mismatch, or silence, wakes nobody."
+    condition     = aws_cloudwatch_metric_alarm.event["different"].threshold == 1 && aws_cloudwatch_metric_alarm.event["switch-silent"].treat_missing_data == "breaching"
+    error_message = "ALARMS: one different answer, or silence, wakes nobody."
   }
 
   assert {

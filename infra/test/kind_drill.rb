@@ -3,6 +3,7 @@
 require "securerandom"
 require "openssl"
 require_relative "shared"
+require_relative "../../monolith/test/support/filter_pattern"
 
 # Installs the chart with the real images on a throwaway cluster and does to it what happens to a live platform, with people
 # working all the time. A step passes on what was counted, not on what a command said.
@@ -30,7 +31,7 @@ class KindDrill
   def call
     self.class.clean
     prepare
-    %i[install hardened network_policies move_the_switch upgrade broken_migration appetite_killed appetite_hangs appetite_gone
+    %i[install hardened network_policies move_the_switch alarms_can_hear upgrade broken_migration appetite_killed appetite_hangs appetite_gone
        evictions_and_drain rollback outage_is_seen uninstall].each { |name| step(name) }
     steps
   ensure
@@ -185,9 +186,9 @@ class KindDrill
   def move_the_switch
     expect(switch("legacy") == "shadow", "legacy -> shadow")
     sql(<<~SQL)
-      insert into shadow_tallies (carrier, rulebook, evaluator_source, requests)
-      select carrier, rulebook, evaluator_source, 10000 from switches where carrier = 'dunmarrow'
-      on conflict (carrier, rulebook, evaluator_source) do update set requests = excluded.requests
+      insert into shadow_tallies (carrier, rulebook, evaluator_source, requests, answered_in_a_row)
+      select carrier, rulebook, evaluator_source, 10000, 10000 from switches where carrier = 'dunmarrow'
+      on conflict (carrier, rulebook, evaluator_source) do update set requests = excluded.requests, answered_in_a_row = excluded.answered_in_a_row
     SQL
     expect(switch("shadow") == "canary", "shadow -> canary")
     expect(switch("canary") == "service", "canary -> service")
@@ -195,6 +196,21 @@ class KindDrill
     expect_all_answered(counted)
     expect(counted["service"].positive? && counted["legacy"].zero?, "the service did not answer: #{counted}")
     counted
+  end
+
+  # What the containers really wrote, against the patterns of the alarms.
+  def alarms_can_hear
+    alarms = FilterPattern.of(File.join(Shared::INFRA, "terraform/modules/alarms/main.tf"))
+    heard = []
+    settle do
+      heard = %w[web jobs].flat_map { |name| events(name) }
+      heard.count { |event| event["event"] == "switch.moved" } >= 3 && heard.any? { |event| event.values_at("event", "position") == %w[switch.position service] }
+    end
+    rang = alarms.transform_values { |pattern| heard.count { |event| pattern.match?(JSON.generate(event)) } }
+    expect(heard.any? { |event| event["event"] == "appetite.compared" }, "web wrote no comparison")
+    expect(rang.delete("switch-silent").positive?, "the alarm for silence hears nothing")
+    expect(rang.values.all?(&:zero?), "an alarm rings although all is well: #{rang}")
+    { lines: heard.map { |event| event["event"] }.tally }
   end
 
   def upgrade
@@ -362,7 +378,16 @@ class KindDrill
     inside(pods("web").first, "env", *env.map { |name, value| "#{name}=#{value}" }, "bin/rails", task)
   end
 
-  def switch(from) = JSON.parse(rails("switch:forward[harbor,dunmarrow,#{from}]").lines.last).fetch("state")
+  # The person who may move the switch is a person of her own where the seeds make one, otherwise the one who signs in.
+  def switch(from)
+    operator = (@person["operator"] || @person).then { |person| { OPERATOR: person["email"], OPERATOR_PASSWORD: person["password"] } }
+    JSON.parse(rails("switch:forward[harbor,dunmarrow,#{from}]", operator).lines.last).fetch("state")
+  end
+
+  # The lines for the alarms, among everything else that these containers wrote.
+  def events(name)
+    kubectl("logs", "--selector", "app.kubernetes.io/name=#{name}", "--tail", "-1", namespace: true).lines.grep(/\A\{"event":/).map { |line| JSON.parse(line) }
+  end
 
   def expect_all_answered(counted)
     expect(counted["requests"].positive? && counted["failed"].zero?, "#{counted["failed"]} of #{counted["requests"]} requests failed: #{counted["errors"]}")

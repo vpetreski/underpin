@@ -5,6 +5,7 @@ Rails.application.config.to_prepare do
   Access::Outbox.routes = {
     "quote.requested" => "Quoting::AskCarrierJob",
     "switch.stepped_back" => "Quoting::DecideAgainJob",
+    "switch.moved" => "Quoting::LogMoveJob",
     "policy.bound" => "Policies::IssueJob"
   }
 end

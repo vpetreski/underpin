@@ -76,6 +76,13 @@ BREAKS = {
   "service: six carriers wait six times" => ["#{QUOTING}/public/quoting/decisions.rb", "service_down ||= compared&.failed?", "", "test/quoting/dead_service_test.rb"],
   "service: another evaluator is believed" => ["#{QUOTING}/services/quoting/appetite_client.rb", /raise Failed, "another evaluator.*$/, "", "test/quoting/shadow_test.rb"],
   "carrier: the second answer is a second event" => ["#{QUOTING}/services/quoting/record_carrier_answer.rb", "quote.version >= answer.revision", "false", "test/quoting/carriers_test.rb"],
+  "events: a step the database took back is logged" => ["#{QUOTING}/services/quoting/compared.rb", "ActiveRecord.after_all_transactions_commit {", "[0].each {", "test/quoting/events_test.rb"],
+  "events: a broken log stops a decision" => ["#{QUOTING}/services/quoting/events.rb", "rescue StandardError", "rescue NoMemoryError", "test/quoting/events_test.rb"],
+  "events: a field gets another name" => ["#{QUOTING}/services/quoting/compared.rb", "rulebook:, result:) }", "rulebook:, outcome: result) }", "test/quoting/events_test.rb"],
+  "events: the direction gets another name" => ["#{QUOTING}/public/quoting/switch.rb", "to:, direction: STATES", "to:, way: STATES", "test/quoting/events_test.rb"],
+  "events: an alarm listens for another word" => ["../infra/terraform/modules/alarms/main.tf", 'result = \\"failed\\"', 'result = \\"timeout\\"', "test/quoting/events_test.rb"],
+  "events: an alarm listens for another field" => ["../infra/terraform/modules/alarms/main.tf", "log_processed.proved", "log_processed.proven", "test/quoting/events_test.rb"],
+  "events: a lost proof looks good" => ["#{QUOTING}/jobs/quoting/log_positions_job.rb", "Certificate.holds_for?(*pinned)", "true", "test/quoting/events_test.rb"],
   "packs: one reaches into another" => ["packs/policies/app/public/policies/register.rb", "actor.allow!(\"policies:read\")\n      Access::Tenancy.within(actor.tenant_id) do",
                                        "Quoting::QuoteRow\n      Access::Tenancy.within(actor.tenant_id) do", "packwerk"],
   "v1: money looks modern" => ["app/controllers/api/v1/base_controller.rb", '}.00"', '}"', "test/doors/v1_frozen_test.rb"]
@@ -118,7 +125,7 @@ Array.new([Etc.nprocessors / 2, 6].min) do
       root = "/tmp/break-#{name.hash.abs}"
       dir = "#{root}/monolith"
       FileUtils.mkdir_p(dir)
-      FileUtils.cp_r(%w[../appetite ../prover ../proof ../reports], root) # the tests with the real parts look for them there
+      FileUtils.cp_r(%w[../appetite ../prover ../proof ../reports ../infra], root) # the tests with the real parts look for them there
       FileUtils.cp_r(Dir["*", ".rubocop.yml"], dir)
       text = File.read("#{dir}/#{file}")
       # Exactly one place. A break that no longer fits the code is an error, not a pass.
