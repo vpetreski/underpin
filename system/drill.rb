@@ -248,7 +248,8 @@ class Drill
 
   def waiting
     { events: "select count(*) from outbox_events where published_at is null", prices: "select count(*) from quote_requests where status = 'waiting'",
-      comparisons: "select count(*) from decisions where comparison = 'waiting'", counts: "select count(*) from comparisons where counted_at is null", policies: "select count(*) from policies where status = 'bound'" }
+      comparisons: "select count(*) from decisions where comparison = 'waiting'", counts: "select count(*) from comparisons where counted_at is null",
+      seals: "select count(*) from audit_entries e where not exists (select from audit_seals where entry_id = e.id)", policies: "select count(*) from policies where status = 'bound'" }
       .transform_values { |sql| @database.rows(sql).first["count"] }
   end
 
@@ -264,7 +265,7 @@ class Drill
       inflight_after_step_back: { pass: @again[:left].zero? && @again[:by_the_first_rules] == @again[:decisions] && @again[:changed].zero? && whole.(:everybody_is_decided), **@again },
       bind_refused_for_agent: { pass: counts[:agents_tried].positive? && counts[:agents_tried] == counts[:agents_refused] && whole.(:nobody_is_bound_twice), tried: counts[:agents_tried], refused: counts[:agents_refused] },
       tenant_isolation: { pass: counts[:strangers_refused].positive? && log.failures.none? { |request| request.kind == :other_agency } && whole.(:no_row_of_another_agency), asked_for_another_agency: counts[:strangers_refused], rows: found[:no_row_of_another_agency][:looked_at] },
-      audit_chain: { pass: whole.(:audit_chain_is_whole), entries: found[:audit_chain_is_whole][:looked_at] }
+      audit_chain: { pass: whole.(:audit_chain_is_whole, :every_entry_is_sealed), entries: found[:audit_chain_is_whole][:looked_at] }
     }
     pass = failed.zero? && blind.empty? && @drained && found.values.all? { |one| one[:wrong].empty? } && results.values.all? { |one| one[:pass] }
     results[:drill] = { pass:, **whole_run(seconds), policies: found[:nobody_is_bound_twice][:looked_at], locked_until_answers_came: @unlocked }

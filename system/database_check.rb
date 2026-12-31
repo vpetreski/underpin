@@ -19,7 +19,8 @@ class DatabaseCheck
     nobody_is_bound_twice: ["insert into policies select (p).* from (select p #= hstore(array['id', '-1', 'quote_id', (select max(id)::text from quotes where status = 'bindable')]) p from policies p order by id limit 1) one"],
     every_comparison_is_counted: ["update shadow_tallies set requests = requests + 1 where id = (select max(id) from shadow_tallies)"],
     no_row_of_another_agency: ["update applications set tenant_id = (select max(id) from tenants) where id = (select min(id) from applications where tenant_id = (select min(id) from tenants))"],
-    audit_chain_is_whole: ["update audit_entries set payload = replace(payload, 'quote', 'qu0te') where id = (select max(id) from audit_entries where payload like '%quote%')"]
+    audit_chain_is_whole: ["update audit_entries set payload = replace(payload, 'quote', 'qu0te') where id = (select max(id) from audit_entries where payload like '%quote%')"],
+    every_entry_is_sealed: ["delete from audit_seals where id = (select max(id) from audit_seals)"]
   }.freeze
 
   # `asked`: application => agency, `seen`: quote => what the client saw first, `heads`: heads of the audit chain noted on the way
@@ -146,7 +147,7 @@ class DatabaseCheck
   end
 
   def audit_chain_is_whole
-    entries = rows("select e.seq, e.payload, e.previous, e.digest, t.slug from audit_entries e join tenants t on t.id = e.tenant_id order by e.tenant_id, e.seq")
+    entries = rows("select s.seq, e.payload, s.previous, s.digest, t.slug from audit_seals s join tenants t on t.id = s.tenant_id left join audit_entries e on e.id = s.entry_id order by s.tenant_id, s.seq")
     wrong = entries.group_by { |entry| entry["slug"] }.flat_map do |agency, chain|
       head = "0" * 64
       broken = chain.each_with_index.find do |entry, index|
@@ -160,7 +161,13 @@ class DatabaseCheck
     result(entries.size, wrong)
   end
 
-  def heads = rows("select distinct on (e.tenant_id) t.slug, e.seq, e.digest from audit_entries e join tenants t on t.id = e.tenant_id order by e.tenant_id, e.seq desc").to_h { |row| [row["slug"], row.slice("seq", "digest")] }
+  # The entries themselves are asked, not the job's list of work.
+  def every_entry_is_sealed
+    open = rows("select t.slug, count(*) from audit_entries e join tenants t on t.id = e.tenant_id where not exists (select from audit_seals where entry_id = e.id) group by 1")
+    result(rows("select count(*) from audit_entries").first["count"], open.map { |row| "#{row["count"]} entries of #{row["slug"]} have no seal" })
+  end
+
+  def heads = rows("select distinct on (s.tenant_id) t.slug, s.seq, s.digest from audit_seals s join tenants t on t.id = s.tenant_id order by s.tenant_id, s.seq desc").to_h { |row| [row["slug"], row.slice("seq", "digest")] }
 
   def rows(sql, values = []) = @connection.exec_params(sql, values).to_a
 
