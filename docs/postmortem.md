@@ -28,7 +28,7 @@ The proof had to say *equal*. But the whole plan is to move first and then repai
 
 The lock also watches live traffic. The first rule said: no answer in time counts as a wrong answer. It sounded strict, and strict sounded safe.
 
-Then the load test killed the service for a while and brought it back. One company had 377 silences in its count. The bound needs hundreds of thousands of clean requests to forgive that many, so the lever for that company would have stayed locked for months, although not one applicant had been given a wrong answer: the old method had answered each time.
+Then the load test killed the service for a while and brought it back. In a trial run one company had 377 silences in its count. With that many, the bound needs about 450,000 clean requests to come back to 0.1 %. The lever for that company would have stayed locked all that time, although not one applicant had been given a wrong answer: the old method had answered each time.
 
 The rule had put two questions into one number. *Is an answer different?* must never be forgotten. *Does the service answer?* is a question about today.
 
