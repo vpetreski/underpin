@@ -98,6 +98,32 @@ class SwitchTest < ActiveSupport::TestCase
     assert_equal 1, status.mismatches
   end
 
+  test "a difference of a request that still holds the switch stops the step that waits for it" do
+    add_evidence(@agency, :larkmoor, requests: 3_500)
+    %w[legacy shadow].each { |from| forward(from) }
+    written, go, pid = Array.new(3) { Queue.new }
+    request = in_thread do
+      within(@agency) do
+        Quoting::SwitchRow.lock("for share").find_by!(carrier: "larkmoor")
+        write_comparison(@agency, :larkmoor, "different")
+        written << true
+        go.pop
+      end
+    end
+    written.pop
+    step = in_thread do
+      pid << ActiveRecord::Base.lease_connection.select_value("select pg_backend_pid()")
+      forward("canary").state
+    rescue Access::Refused => e
+      e.code
+    end
+    waiting = pid.pop
+    sleep 0.01 until Agency.owner.exec_params("select from pg_locks where not granted and pid = $1 and locktype in ('tuple', 'transactionid')", [waiting]).any?
+    go << true
+    request.value
+    assert_equal :bound_too_high, step.value
+  end
+
   test "from shadow on the traffic has to agree, at every step" do
     forward("legacy")
     assert_refused(:bound_too_high) { forward("shadow") }
@@ -190,6 +216,14 @@ class SwitchTest < ActiveSupport::TestCase
   def count(result)
     write_comparison(@agency, :larkmoor, result)
     Quoting::Counting.call
+  end
+
+  def in_thread
+    Thread.new do
+      yield
+    ensure
+      ActiveRecord::Base.connection_handler.clear_active_connections!
+    end
   end
 
   def set_evidence(counts) = within(@agency) { Quoting::ShadowTally.where(carrier: "larkmoor", rulebook:).update_all(counts) }

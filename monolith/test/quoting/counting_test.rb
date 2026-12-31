@@ -44,6 +44,20 @@ class CountingTest < ActiveSupport::TestCase
     assert_equal({ requests: 5, mismatches: 0, answered_in_a_row: 5 }, counted(@agency))
   end
 
+  test "a job that is not the one who counts does not wait, a step of the switch does" do
+    write_comparison(@agency, :larkmoor, "equal")
+    counter = nil
+    Agency.owner.transaction do |owner|
+      owner.exec("select pg_advisory_xact_lock(#{Quoting::Counting::LINE})")
+      assert_operator seconds { thread { Quoting::CountJob.new.perform }.value }, :<, 1
+      refute(within(@agency) { Quoting::ShadowTally.exists?(rulebook:) })
+      counter = thread { Quoting::Counting.of(@agency.id) }
+      assert_nil counter.join(0.3)
+    end
+    counter.value
+    assert_equal 1, within(@agency) { Quoting::ShadowTally.find_by!(rulebook:).requests }
+  end
+
   test "the row of answers starts again after the last silence of a batch, and a difference stays" do
     %w[equal failed equal different failed equal equal].each { |result| write_comparison(@agency, :larkmoor, result) }
     assert_equal({ requests: 5, mismatches: 1, answered_in_a_row: 2 }, counted(@agency))

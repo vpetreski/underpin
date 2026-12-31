@@ -104,6 +104,21 @@ class RuleChangesTest < ActionDispatch::IntegrationTest
     assert_equal @next, change.rulebook
   end
 
+  test "a difference that is known stops the change of the rules too, because nothing is compared afterwards" do
+    approve
+    3.times { write_comparison(@agency, :larkmoor, "different") }
+    assert_refused(:bound_too_high) { change }
+    assert_equal ["bound_too_high"], refusals("switch.move")
+    assert_equal rulebook, within(@agency) { Quoting::SwitchRow.find_by!(carrier: "larkmoor").rulebook }
+  end
+
+  test "a silence does not stop a change of the rules" do
+    approve
+    write_comparison(@agency, :larkmoor, "failed")
+    assert_equal @next, change.rulebook
+    assert_equal 0, tally[:answered_in_a_row]
+  end
+
   test "not before the service answers, and not with the proof of a change for the move itself" do
     assert_refused(:moved_meanwhile) { Quoting::Switch.change_rulebook!(operator(@agency), :fennimoor, from: rulebook, to: @next) }
     assert_refused(:moved_meanwhile) { change(from: "0" * 64) }

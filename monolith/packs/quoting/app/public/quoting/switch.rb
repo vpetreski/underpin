@@ -26,7 +26,9 @@ module Quoting
       end
 
       # `from` is the state the operator saw. Two people who press at once move one step, not two. What was compared and not
-      # counted yet, for whatever agency, is counted first, so that a difference that is already known stops the step.
+      # counted yet, for whatever agency, is counted first, so that a difference that is already known stops the step. A request
+      # of this agency may still hold the switch with a difference that nobody else can see; `hold` waits until it has ended,
+      # so this agency is counted once more then. A request of another agency that ends in this moment is not seen.
       def forward!(operator, carrier, from:)
         carrier = known(carrier)
         running, silence = running_evaluator(Certificate.of_the_move.rulebook)
@@ -48,10 +50,12 @@ module Quoting
       # From one version of the rules to another, once the service answers. `from` is the rulebook the operator saw. Answers
       # may change here, but only for the applicants on a list that another person has approved. The list was made with one
       # evaluator on both sides, so it is silent about what another evaluator would change. A route gets another evaluator
-      # by going back to `legacy` and climbing again, with the proof of the move and with its own traffic.
+      # with a step forward, with the proof of the move and with its own traffic. From here on nothing is compared any more, so
+      # what the traffic said about this evaluator until now has to be good. A silence does not count: nobody got a wrong answer.
       def change_rulebook!(operator, carrier, from:, to:)
         carrier = known(carrier)
         running, silence = running_evaluator(Certificate.of_change(to).rulebook)
+        Counting.call
         attempt(operator, carrier) do
           row = hold(carrier, "service")
           refuse!(:moved_meanwhile, "The rulebook is #{row.rulebook}.") unless row.rulebook == from
@@ -62,6 +66,7 @@ module Quoting
           check_proof!(problems, running, silence)
           refuse!(:another_evaluator, "The list was made with another evaluator than the one this route was moved to. Go back to legacy and climb again first.") unless row.evaluator_source == certificate.evaluator_source
 
+          check_answers!(carrier, Rulebook.legacy_id, row.evaluator_source)
           approvers = RuleChanges.approvers(certificate.changes_digest)
           others = approvers - [operator.user_id]
           refuse!(:changes_not_approved, "Nobody has approved whose answers change.") unless certificate.equal? || approvers.any?
@@ -80,6 +85,8 @@ module Quoting
           row = hold(carrier, from)
           refuse!(:at_the_start, "The legacy code already answers.") if row.state == "legacy"
 
+          # Half a way back would be worse than a slow one. Requests of this agency for this carrier wait meanwhile.
+          Access::Record.lease_connection.execute("set local statement_timeout = 0")
           DecisionRow.still_open.where(carrier:).update_all(superseded_at: Time.current, superseded_by: "step_back")
           Access::Outbox.add("switch.stepped_back", carrier:)
           move(operator, row, STATES[STATES.index(row.state) - 1], rulebook: Rulebook.legacy_id)
@@ -124,11 +131,16 @@ module Quoting
       # Only what this evaluator answered for this rulebook counts. A new one starts at zero. Its answers have to be right, and
       # it has to answer.
       def check_traffic!(carrier, certificate)
-        tally = ShadowTally.read(carrier:, rulebook: certificate.rulebook, evaluator_source: certificate.evaluator_source)
-        bound = upper(tally)
-        in_a_row = tally[:answered_in_a_row]
-        refuse!(:bound_too_high, "Up to #{format("%.3f", bound * 100)} % of the answers could differ, after #{tally[:requests]} answers and #{tally[:mismatches]} mismatches.") if bound > LIMIT
+        in_a_row = check_answers!(carrier, certificate.rulebook, certificate.evaluator_source)[:answered_in_a_row]
         refuse!(:too_silent, "The service answered the last #{in_a_row} requests in time. It has to be #{ANSWERED_IN_A_ROW} in a row.") if in_a_row < ANSWERED_IN_A_ROW
+      end
+
+      def check_answers!(carrier, rulebook, evaluator_source)
+        Counting.of(Access::Tenancy.current!)
+        tally = ShadowTally.read(carrier:, rulebook:, evaluator_source:)
+        bound = upper(tally)
+        refuse!(:bound_too_high, "Up to #{format("%.3f", bound * 100)} % of the answers could differ, after #{tally[:requests]} answers and #{tally[:mismatches]} mismatches.") if bound > LIMIT
+        tally
       end
 
       def upper(tally) = Engines.bound.call(**tally.slice(:requests, :mismatches), alpha: ALPHA)

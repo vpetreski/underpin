@@ -2,6 +2,6 @@
 
 module Quoting
   class CountJob < Access::Job
-    def perform = Counting.call
+    def perform = Counting.call(wait: false)
   end
 end

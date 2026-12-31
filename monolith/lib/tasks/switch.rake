@@ -12,6 +12,8 @@ namespace :switch do
     show(yield(operator))
   rescue Access::Refused => e
     abort("#{e.code}: #{e.message}")
+  rescue ActiveRecord::LockWaitTimeout, ActiveRecord::QueryCanceled
+    abort("try_again: The database took too long, or somebody else holds the switch. Nothing was moved. Try again.")
   ensure
     Access::Sessions.sign_out(operator) if operator
   end
