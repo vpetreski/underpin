@@ -27,6 +27,19 @@ class EventsTest < ActiveSupport::TestCase
     assert_equal [[], ["different"], ["failed"]], said.map { |line| bells(line) }
   end
 
+  test "a silence under later rules rings as well, and an answer is not told, because it is not compared" do
+    switch_to(@agency, :larkmoor, :service)
+    later = write_change(2)
+    service.rulebook = [rulebook, later]
+    within(@agency) { Quoting::SwitchRow.where(carrier: "larkmoor").update_all(rulebook: later) }
+    assert_empty lines { decide }
+    service.mode = :breaks
+    line = lines { decide }.sole
+    assert_equal ["appetite.compared", "failed", later], JSON.parse(line).values_at("event", "result", "rulebook")
+    assert_equal ["failed"], bells(line)
+    assert_equal 0, within(@agency) { Quoting::Comparison.count }
+  end
+
   test "a comparison in the shadow is written by the job" do
     switch_to(@agency, :larkmoor, :shadow)
     assert_empty lines { decide }

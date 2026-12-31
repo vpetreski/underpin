@@ -25,6 +25,11 @@ module Quoting
     def record(decision_id, carrier, rulebook, evaluator_source)
       Comparison.create!(decision_id:, carrier:, rulebook:, evaluator_source:, result:, failure:, took_ms:, legacy: legacy.to_h, service: service&.to_h,
                          reason_differs: !failed? && legacy.reason != service.reason)
+      tell(decision_id, carrier, rulebook)
+    end
+
+    # The line in the log, once the transaction has ended well.
+    def tell(decision_id, carrier, rulebook)
       tenant = Access::Tenancy.current!
       ActiveRecord.after_all_transactions_commit { Events.write("appetite.compared", tenant:, decision: decision_id, carrier:, rulebook:, result:) }
     end

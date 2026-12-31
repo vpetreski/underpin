@@ -39,6 +39,8 @@ module Quoting
           raise Access::Refused.new(:conflict, :busy, "The application changed meanwhile. Try again.") if stale?(application, decisions)
 
           Access::Authority.licensed!(actor, state: application.state, line: application.line)
+          # A step back since `prepare` may have taken an answer back. What we say here is what stands when we have ended.
+          decisions = Decisions.hold(application_id, carriers: decisions.keys)
           lines = decisions.values.sort_by(&:carrier).map { |decision| line(decision, ask(application, decision, cover_limit, deductible)) }
           Access::Audit.append(actor, "quotes.requested", subject: "application/#{application.id}", version: application.version,
                                lines: lines.map(&:to_h))

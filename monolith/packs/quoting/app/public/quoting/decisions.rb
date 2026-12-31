@@ -24,13 +24,12 @@ module Quoting
           results = answer_all(application, plans, today)
           Access::Tenancy.within(tenant_id) { store(application, plans, results, today) }
         end
-        Access::Tenancy.within(tenant_id) { decide_under_lock(application_id, carriers) }
+        Access::Tenancy.within(tenant_id) { hold(application_id, carriers:) }
       end
 
-      private
-
-      # The same order of locks as in `store`.
-      def decide_under_lock(application_id, carriers)
+      # The decisions as they are now, inside a transaction of the tenant, and no step of the switch until it ends. The service is
+      # not asked: what is missing is decided by the legacy code. The same order of locks as in `store`.
+      def hold(application_id, carriers:)
         Intake::Applications.hold_shared(application_id)
         SwitchRow.where(carrier: carriers).order(:carrier).lock("for share").load
         application, _, plans = read(application_id, carriers)
@@ -38,6 +37,8 @@ module Quoting
         store(application, plans, answer_all(application, plans, today, ask: false), today)
         read(application_id, carriers)[1]
       end
+
+      private
 
       def day_of(application)
         today = Time.current.to_date
@@ -78,11 +79,10 @@ module Quoting
       # In the canary the service answers where both agree; where they do not, the legacy answer wins: it is the one that was
       # promised. In `service` the service answers, and the legacy code stands in only when the service does not. Its answer is
       # stored with its own rulebook, because the carrier may be at a later one. Such a later one is not compared: it is meant to
-      # differ. Whoever was not asked in the canary, because it was not chosen or the service was already silent, is compared later.
+      # differ. Only its silence is told. Whoever was not asked in the canary, because it was not chosen or the service was already silent, is compared later.
       def result(plan, legacy, compared)
         answer = compared&.service if plan.state == "service" || compared&.result == "equal"
-        compared = nil unless plan.rulebook == Rulebook.legacy_id
-        comparison = if compared then "done"
+        comparison = if compared && plan.rulebook == Rulebook.legacy_id then "done"
         elsif %w[shadow canary].include?(plan.state) then "waiting"
         else "none"
         end
@@ -99,7 +99,11 @@ module Quoting
 
           result = results.fetch(plan.carrier)
           id = insert(application, plan.carrier, result, today)
-          result.compared.record(id, plan.carrier, plan.rulebook, plan.evaluator_source) if id && result.compared
+          next unless id
+
+          if result.comparison == "done" then result.compared.record(id, plan.carrier, plan.rulebook, plan.evaluator_source)
+          elsif result.compared&.failed? then result.compared.tell(id, plan.carrier, plan.rulebook)
+          end
         end
       end
 

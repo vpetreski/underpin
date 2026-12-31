@@ -28,6 +28,36 @@ class StepBackTest < ActiveSupport::TestCase
     assert_equal [:accept, :within_appetite], decide(application)
   end
 
+  test "whoever asks for quotes while the switch steps back is told the answer that stands" do
+    service.rules = StandIns::DECLINE
+    application = make_application(@agency)
+    before = Quoting::Quotes.prepare(@agency.actor, application.id)
+    step_back
+    line = Quoting::Quotes.request(@agency.actor, application.id, before).find { |one| one.carrier == "larkmoor" }
+    assert_equal [:accept, :within_appetite, "waiting"], [line.outcome, line.reason, line.request]
+    assert_equal "accept", audit(@agency, "quotes.requested").last.dig("data", "lines").find { |one| one["carrier"] == "larkmoor" }["outcome"]
+  end
+
+  # Somebody holds one of the decisions for longer than a statement may take otherwise.
+  test "a step back is not given up because it takes long" do
+    application = make_application(@agency)
+    decide(application)
+    held = Queue.new
+    holder = Thread.new do
+      within(@agency) { Quoting::DecisionRow.lock.where(application_id: application.id).load && held << true && sleep(0.6) }
+    ensure
+      ActiveRecord::Base.connection_handler.clear_active_connections!
+    end
+    held.pop
+    ActiveRecord::Base.lease_connection.execute("set statement_timeout = 300")
+    step_back
+    assert_equal "300ms", ActiveRecord::Base.lease_connection.select_value("show statement_timeout")
+    assert_equal ["step_back"], within(@agency) { Quoting::DecisionRow.pluck(:superseded_by) }
+  ensure
+    ActiveRecord::Base.lease_connection.execute("set statement_timeout = 5000")
+    holder&.value
+  end
+
   test "an issued quote keeps its answer and its rulebook, and can be bound" do
     service.rules = StandIns::ACCEPT
     application = make_application(@agency)
