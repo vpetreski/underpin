@@ -5,7 +5,7 @@ module Quoting
   # it. The signature is an entry in the audit, for exactly this list between exactly these two rulebooks.
   module RuleChanges
     APPROVED = "rulebook.approved"
-    Change = Data.define(:before, :rulebook, :equal, :regions, :digest, :approved_by)
+    Change = Data.define(:before, :rulebook, :equal, :summary, :regions, :digest, :approved_by)
 
     class << self
       def find(actor, rulebook)
@@ -13,7 +13,7 @@ module Quoting
         raise Access::Refused.new(:not_found, :change_unknown, "There is no proof for such a change.") if certificate.missing? || certificate.rulebook != rulebook
 
         Access::Tenancy.within(actor.tenant_id) do
-          Change.new(before: certificate.before, rulebook:, equal: certificate.equal?, regions: Array(certificate.regions), digest: certificate.changes_digest,
+          Change.new(before: certificate.before, rulebook:, equal: certificate.equal?, summary: Array(certificate.summary), regions: Array(certificate.regions), digest: certificate.changes_digest,
                      approved_by: approved_by(certificate.changes_digest))
         end
       end

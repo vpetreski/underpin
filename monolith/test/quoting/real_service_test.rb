@@ -3,23 +3,20 @@
 require "test_helper"
 require Rails.root.join("../appetite/lib/appetite/service").to_s
 
-# The real legacy code, the real service with the real rulebooks, over HTTP. No rule is replaced here.
+# The real legacy code, the real service with the real rulebooks over HTTP, the committed certificates and the prover's
+# own bound. Nothing is replaced here.
 class RealServiceTest < ActiveSupport::TestCase
-  BOOKS = Rails.root.join("../appetite/rulebooks")
   LINES = %w[bop gl wc auto].freeze
 
   setup do
     @agency = make_agency(licences: [])
-    Quoting::Engines.legacy = nil
-    Rails.configuration.x.proof[:rulebook] = "v01.json"
-    Rails.configuration.x.proof[:rulebooks] = "v*.json"
-    %w[v01 v02].each { |name| write_proof("#{name}.json", File.binread(BOOKS.join("#{name}.json"))) }
-    @v01, @v02 = %w[v01.json v02.json].map { |name| sha(name) }
-    app = Appetite::Service.load(BOOKS.to_s, log: StringIO.new)
+    Rails.configuration.x.proof = @proof_before
+    Quoting::Engines.legacy = Quoting::Engines.bound = nil
+    @v01, @v02 = %w[v01 v02].map { |name| Digest::SHA256.file(Rails.root.join("../appetite/rulebooks/#{name}.json")).hexdigest }
+    app = Appetite::Service.load(Rails.root.join("../appetite/rulebooks").to_s, log: StringIO.new)
     @server = Puma::Server.new(app, nil, { min_threads: 1, max_threads: 4, log_writer: Puma::LogWriter.null })
     Quoting::Engines.service = Quoting::AppetiteClient.new("http://127.0.0.1:#{@server.add_tcp_listener("127.0.0.1", 0).addr[1]}")
     @server.run
-    write_certificate(rulebook: @v01, evaluator_source: Appetite::EVALUATOR_SOURCE)
   end
 
   teardown { @server.stop(true) }
@@ -43,38 +40,56 @@ class RealServiceTest < ActiveSupport::TestCase
     assert_operator rows.map { |row| row.legacy["outcome"] }.uniq.size, :>=, 4, "the applicants are too much alike"
   end
 
-  test "the first mistake is mended by v02, once the list is approved" do
-    switch_to_service
+  test "from the legacy code to the service, and to v02 once a person approved the list" do
     shop = make_application(@agency, class_code: "2017-453998")
-    assert_equal [:accept, nil], decide(shop)
+    forward("legacy")
+    assert_refused(:bound_too_high) { forward("shadow") }
+    add_clean_requests(4_741)
+    forward("shadow")
+    assert_equal ["service", @v01], forward("canary").then { |route| [route.state, route.rulebook] }
+    assert_equal [:accept, nil, @v01], decide(shop)
 
-    FileUtils.mkdir_p(File.join(proof_root, "changes"))
-    write_certificate(file: "changes/#{@v02}.json", equal: false, before: @v01, rulebook: @v02, evaluator_source: Appetite::EVALUATOR_SOURCE,
-                      regions: ["class_code: 2017-453998 => accept becomes needs_answer class_code"])
-    Quoting::RuleChanges.approve!(@agency.actor, @v02, digest: Quoting::RuleChanges.find(@agency.actor, @v02).digest)
-    Quoting::Switch.change_rulebook!(operator(@agency), :larkmoor, from: @v01, to: @v02)
+    assert_refused(:changes_not_approved) { mend }
+    change = Quoting::RuleChanges.find(@agency.actor, @v02)
+    assert_includes change.summary.map { |kind| kind.values_at(:from, :to) }, ["accept", "needs_answer class_code"]
+    Quoting::RuleChanges.approve!(@agency.actor, @v02, digest: change.digest)
+    assert_equal @v02, mend.rulebook
 
-    assert_equal [:accept, nil], decide(shop), "a decision that was given stays"
-    assert_equal [:needs_answer, :class_code], decide(make_application(@agency, class_code: "2017-453998"))
+    assert_equal [:accept, nil, @v01], decide(shop), "a decision that was given stays"
+    assert_equal [:needs_answer, :class_code, @v02], decide(make_application(@agency, class_code: "2017-453998"))
+  end
+
+  test "the switch hashes the files that the proof hashed" do
+    script = "require 'json'; require './proof/certify'; puts JSON.generate(Proof.hashes)"
+    proof = Bundler.with_unbundled_env { IO.popen([RbConfig.ruby, "-e", script], chdir: Rails.root.join("..").to_s, &:read) }
+    ours = %i[prover schema legacy_source].to_h { |name| [name.to_s, Quoting::Certificate.of_the_move.send(:hash_of, name)] }
+    assert_equal JSON.parse(proof), ours.merge("evaluator_source" => Appetite::EVALUATOR_SOURCE)
+    Dir[Rails.root.join("../reports/certificates/*.json")].each do |file|
+      assert_empty Quoting::Certificate.of_change(File.basename(file, ".json")).problems(running: Appetite::EVALUATOR_SOURCE), file
+    end
   end
 
   test "the prover's own bound opens the step at 4,741 clean requests and not one earlier" do
-    Quoting::Engines.bound = nil
-    root = Rails.configuration.x.proof[:root]
-    Rails.configuration.x.proof[:root] = Rails.root.join("..").to_s
-    bound = Quoting::Engines.bound
-    Rails.configuration.x.proof[:root] = root
-    upper = ->(requests, mismatches = 0) { bound.call(requests:, mismatches:, alpha: Quoting::Switch::ALPHA) }
+    upper = ->(requests, mismatches = 0) { Quoting::Engines.bound.call(requests:, mismatches:, alpha: Quoting::Switch::ALPHA) }
     assert_equal [true, false, false, false], [upper.(4_741), upper.(4_740), upper.(4_741, 1), upper.(0)].map { |rate| rate <= Quoting::Switch::LIMIT }
   end
 
   private
 
-  def decide(application) = Quoting::Decisions.ensure(@agency.id, application.id, carriers: ["larkmoor"]).fetch("larkmoor").answer.then { |answer| [answer.outcome, answer.field] }
+  def forward(from) = Quoting::Switch.forward!(operator(@agency), :larkmoor, from:)
+  def mend = Quoting::Switch.change_rulebook!(operator(@agency), :larkmoor, from: @v01, to: @v02)
 
-  def switch_to_service
-    # The evidence of this test alone: the real rulebook has the same id for every test, so the bound is replaced.
-    Quoting::Engines.bound = ->(**) { 0.0 }
-    %w[legacy shadow canary].each { |from| Quoting::Switch.forward!(operator(@agency), :larkmoor, from:) }
+  def decide(application)
+    decision = Quoting::Decisions.ensure(@agency.id, application.id, carriers: ["larkmoor"]).fetch("larkmoor")
+    [decision.answer.outcome, decision.answer.field, decision.rulebook]
+  end
+
+  # The counter is shared by all tenants, and another test may be counting on it at this moment.
+  def add_clean_requests(number)
+    key = { carrier: "larkmoor", rulebook: @v01, evaluator_source: Appetite::EVALUATOR_SOURCE }
+    within(@agency) do
+      Quoting::ShadowTally.count!(**key, mismatch: false)
+      Quoting::ShadowTally.where(key).update_all(["requests = requests + ?", number - 1])
+    end
   end
 end

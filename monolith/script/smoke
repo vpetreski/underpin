@@ -35,16 +35,8 @@ def ask(method, path, headers = {}, body = nil)
   Net::HTTP.start("127.0.0.1", Integer(PORT)) { |http| http.request(request) }
 end
 
-# The copy of the whole repository that script/check made. The proof itself is the prover's work; here it only has the right hashes.
+# The copy of the whole repository that script/check made, with the certificate that is committed there.
 ROOT = File.expand_path("../..", __dir__)
-def sha(*patterns) = patterns.flat_map { |pattern| Dir["#{ROOT}/#{pattern}"] }.sort.each_with_object(Digest::SHA256.new) { |file, hash| hash << File.binread(file) }.hexdigest
-
-pack = "monolith/packs/appetite/app/public/appetite"
-FileUtils.mkdir_p("#{ROOT}/reports")
-File.write("#{ROOT}/reports/certificate.json", JSON.generate(
-  equal: true, prover: sha("prover/lib/**/*.rb"), schema: sha("#{pack}/fields.rb"), legacy_source: sha("#{pack}/*.rb"),
-  evaluator_source: sha("appetite/lib/appetite/evaluator.rb", "appetite/lib/appetite/inputs.rb"), rulebook: sha("appetite/rulebooks/v01.json")
-))
 
 ENV.update("RAILS_ENV" => "production", "ASSUME_SSL" => "0", "SECRET_KEY_BASE" => SecureRandom.hex(64), "APPETITE_URL" => APPETITE,
            "TOKEN_SIGNING_KEY" => OpenSSL::PKey::EC.generate("prime256v1").to_pem, "PORT" => PORT)

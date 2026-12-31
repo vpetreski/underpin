@@ -1,5 +1,5 @@
 # The bytes the certificates name, seen from the root of the repository. Several files count as one text, joined in the
-# order of their paths. The hash of the evaluator is not here: the running service is asked for it.
+# order of their paths; the same lists as Proof::FILES in proof/certify.rb, and a test compares them. The hash of the evaluator is not here: the running service is asked for it.
 shared:
   root: <%= ENV.fetch("PROOF_ROOT", File.expand_path("../..", __dir__)) %>
   # The legacy code against the service, and the rulebook that says what the legacy code says.
@@ -11,6 +11,7 @@ shared:
   prover:
     - prover/lib/**/*.rb
   schema:
+    - proof/schema.rb
     - monolith/packs/appetite/app/public/appetite/fields.rb
   legacy_source:
     - monolith/packs/appetite/app/public/appetite/*.rb

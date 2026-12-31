@@ -77,6 +77,8 @@ class RuleChangesTest < ActionDispatch::IntegrationTest
   test "the person reads the list on a page and approves it there" do
     sign_in(@agency)
     get "/rulebooks/#{@next}"
+    assert_select "td", "accept"
+    assert_select "td", "quoted_on: 2026-12-31, state: NY"
     assert_select "li", "state: NY => accept becomes refer"
     fields = css_select("form[action$='/approval'] input[type=hidden]").to_h { |input| [input["name"], input["value"]] }
     post "/rulebooks/#{@next}/approval", params: fields

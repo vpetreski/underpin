@@ -46,7 +46,7 @@ What a pack shows to the others lies in its `app/public`. Packwerk refuses every
 saw: if somebody else moved it meanwhile, nothing happens.
 
 Once the service answers, `"switch:rulebook[harbor,larkmoor,FROM,TO]"` takes a carrier to another version of the rules. The certificate for that change lists whose answers
-change. A signed-in person reads the list at `/rulebooks/TO` and approves it; without that the switch refuses. A step back from there leads to the legacy code's own rules.
+change. `ruby proof/certify.rb` writes it. A signed-in person reads a summary and the full list at `/rulebooks/TO` and approves it; without that the switch refuses. A step back from there leads to the legacy code's own rules.
 
 ## Limits
 

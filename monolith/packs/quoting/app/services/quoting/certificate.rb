@@ -21,7 +21,7 @@ module Quoting
       @claims = {}
     end
 
-    %i[rulebook evaluator_source before regions].each { |name| define_method(name) { @claims[name] } }
+    %i[rulebook evaluator_source before summary regions].each { |name| define_method(name) { @claims[name] } }
     def missing? = @claims.empty?
     def equal? = @claims[:equal] == true
 

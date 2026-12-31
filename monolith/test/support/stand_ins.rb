@@ -81,7 +81,8 @@ module StandIns
     write_proof("rulebook_v#{version}.json", JSON.generate({ version:, made: SecureRandom.hex(8) }))
     id = sha("rulebook_v#{version}.json")
     FileUtils.mkdir_p(File.join(proof_root, "changes"))
-    write_certificate(file: "changes/#{id}.json", equal: false, before:, rulebook: id, regions: ["state: NY => accept becomes refer"], **changes)
+    write_certificate(file: "changes/#{id}.json", equal: false, before:, rulebook: id, regions: ["state: NY => accept becomes refer"],
+                      summary: [{ from: "accept", to: "refer", carriers: ["larkmoor"], regions: 1, example: { quoted_on: Date.new(2026, 12, 31).jd, state: "NY" } }], **changes)
     id
   end
 

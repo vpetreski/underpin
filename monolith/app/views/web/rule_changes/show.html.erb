@@ -3,6 +3,13 @@
 <% if @change.equal %>
   <p>No answer changes.</p>
 <% else %>
+  <h2>What changes</h2>
+  <table>
+    <tr><th>From</th><th>To</th><th>Carriers</th><th>Regions</th><th>One applicant</th></tr>
+    <% @change.summary.each do |kind| %>
+      <tr><td><%= kind[:from] %></td><td><%= kind[:to] %></td><td><%= kind[:carriers].join(", ") %></td><td><%= kind[:regions] %></td><td><%= readable(kind[:example]) %></td></tr>
+    <% end %>
+  </table>
   <h2>Whose answer changes</h2>
   <ul><% @change.regions.each do |region| %><li><%= region.is_a?(String) ? region : JSON.generate(region) %></li><% end %></ul>
   <% if @change.approved_by %>

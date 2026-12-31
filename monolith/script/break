@@ -37,6 +37,7 @@ BREAKS = {
   "outbox: an event is handed over again and again" => ["#{ACCESS}/outbox.rb", "update_all(published_at: Time.current)", "to_a", "test/access/outbox_test.rb"],
   "switch: hashes are not compared" => ["#{QUOTING}/services/quoting/certificate.rb", "found[name] && found[name] == @claims[name]", "true", "test/quoting/switch_test.rb"],
   "switch: the bound is not checked" => ["#{QUOTING}/public/quoting/switch.rb", /check_bound!\(carrier, certificate\) unless.*$/, "", "test/quoting/switch_test.rb"],
+  "proof: one file is not on the list" => ["config/proof.yml", "^    - proof/schema.rb$", "", "test/quoting/real_service_test.rb"],
   "rules: nobody has to approve" => ["#{QUOTING}/public/quoting/switch.rb", "unless certificate.equal? || approved_by", "if false", "test/quoting/rule_changes_test.rb"],
   "rules: the proof of another change" => ["#{QUOTING}/public/quoting/switch.rb", "unless certificate.before == from && certificate.rulebook == to", "if false", "test/quoting/rule_changes_test.rb"],
   "rules: an old answer under a new name" => ["#{QUOTING}/public/quoting/decisions.rb", "answer ? plan.rulebook : Rulebook.legacy_id", "plan.rulebook", "test/quoting/rule_changes_test.rb"],
