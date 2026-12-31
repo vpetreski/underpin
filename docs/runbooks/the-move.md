@@ -2,9 +2,11 @@
 
 For the person on duty who has never seen this. `./underpin` runs everything on one machine; in a cluster the same commands run in the monolith's pod as `bin/rails "switch:..."`.
 
+Every step is made by a person with the role `operator`, who signs in with `OPERATOR` (the e-mail address) and `OPERATOR_PASSWORD` in the environment. Only the owner of the database can give that role.
+
 ## Something is wrong right now
 
-Step back. It needs no proof, no approval and not even the service.
+Step back. It needs an operator, but no proof, no approval and not even the service.
 
 ```sh
 bin/rails "switch:status[harbor]"                      # who answers for whom
@@ -25,7 +27,7 @@ Then find the cause. Going forward again starts with the proof, not with hope.
 ## A repaired rule
 
 1. Build the rulebook and the certificates. Both are reviewed like code.
-2. The person who owns the rules opens `/rulebooks/ID`, reads whose answer changes, and approves. It cannot be the person who moves the lever.
+2. A person with the role `rules_approver` opens `/rulebooks/ID`, reads whose answer changes, and approves. It cannot be the person who moves the lever, not even when somebody has both roles.
 3. `switch:rulebook[AGENCY,CARRIER,FROM,TO]`.
 
 ## A new version of the service
@@ -41,6 +43,8 @@ Its evaluator has another hash. If the old version is gone before the lever has 
 | `bound_too_high` | too few comparisons, or a difference. Look at the differences before you wait longer. Nobody can reset this count |
 | `too_silent` | the service did not answer one of the last 1,000 requests in time. Repair it, then wait |
 | `changes_not_approved` | nobody has signed whose answers change |
+| `second_person_needed` | you signed the list yourself. Somebody else signs it, or somebody else moves the lever |
+| `role_missing` | you are signed in, but you are no operator |
 | `moved_meanwhile` | two people at one lever |
 
 ## What to watch
