@@ -123,7 +123,66 @@ class StepBackTest < ActiveSupport::TestCase
     assert_equal Quoting::Decisions::TRIES + 1, asked
   end
 
+  test "only what is still open is taken back: not what was bound, changed since, or can no longer start" do
+    service.rules = StandIns::ACCEPT
+    waiting, bound, changed = 3.times.map { make_application(@agency).tap { |application| decide(application) } }
+    within(@agency) { Intake::Applications.close(bound.id) }
+    Intake::Applications.change(@agency.actor, changed.id, revenue: 1)
+    assert_equal [waiting.id], still_open
+    travel(30.days) { assert_equal [waiting.id], still_open, "it can start today" }
+    travel(31.days) { assert_empty still_open }
+    step_back
+    assert_equal [waiting.id], within(@agency) { Quoting::DecisionRow.where(superseded_by: "step_back").pluck(:application_id) }
+  end
+
+  test "however many old decisions there are, a step back reads and changes the same few rows" do
+    3.times { decide(make_application(@agency)) }
+    few = plans
+    Agency.owner.transaction do |owner|
+      owner.exec_params("select set_config('app.tenant', $1, true)", [@agency.id.to_s])
+      owner.exec("insert into applications (tenant_id, business_name, line, state, class_code, kind, effective_on, created_at, updated_at)
+                  select tenant_id, 'Old', line, state, class_code, kind, current_date - 1 - n % 1000, now(), now() from (select * from applications order by id limit 1) a, generate_series(1, 20000) n")
+      owner.exec("insert into decisions (tenant_id, application_id, application_version, carrier, outcome, reason, rulebook, applicant, effective_on, superseded_at, superseded_by, created_at)
+                  select a.tenant_id, a.id, 1, 'larkmoor', 'decline', 'old', 'old', '{}', a.effective_on, case when a.id % 2 = 0 then now() end, case when a.id % 2 = 0 then 'step_back' end, now()
+                  from applications a where a.business_name = 'Old'")
+    end
+    %w[applications decisions].each { |table| Agency.owner.exec("analyze #{table}") }
+    many = plans
+    assert_equal [%w[index_decisions_open], %w[index_decisions_stepped_back]], many.map { |plan| plan[:indexes].grep(/index_decisions_(open|stepped_back)/) }
+    assert_equal few.map { |plan| plan[:rows] }, many.map { |plan| plan[:rows] }
+    assert_operator many.sum { |plan| plan[:pages] }, :<, 60, "it reads pages of old rows"
+    step_back
+    assert_equal 3, within(@agency) { Quoting::DecisionRow.can_still_start.where(superseded_by: "step_back").count }
+  end
+
+  test "a price that waits for a decision which nobody can give any more is withdrawn" do
+    service.rules = StandIns::ACCEPT
+    application = make_application(@agency)
+    Quoting::Quotes.request(@agency.actor, application.id, Quoting::Quotes.prepare(@agency.actor, application.id))
+    step_back
+    travel(31.days) do
+      request = within(@agency) { Quoting::QuoteRequest.find_by!(application_id: application.id, carrier: "larkmoor") }
+      Quoting::AskCarrierJob.perform_now(@agency.id, { "quote_request_id" => request.id })
+      assert_equal "withdrawn", within(@agency) { request.reload.status }
+    end
+  end
+
   private
+
+  def still_open = within(@agency) { Quoting::DecisionRow.still_open.where(carrier: "larkmoor").pluck(:application_id).sort }
+
+  # What PostgreSQL does for the two queries of a step back: the rows that come out, the pages it touches, the indexes it takes.
+  def plans
+    queries = [Quoting::DecisionRow.still_open.where(carrier: "larkmoor"), Quoting::DecisionRow.can_still_start.where(carrier: "larkmoor", superseded_by: "step_back")]
+    within(@agency) do
+      queries.map do |query|
+        plan = JSON.parse(Quoting::DecisionRow.lease_connection.select_value("explain (analyze, buffers, format json) #{query.to_sql}")).first.fetch("Plan")
+        { rows: plan["Actual Rows"].to_i, pages: plan["Shared Hit Blocks"] + plan["Shared Read Blocks"], indexes: indexes(plan) }
+      end
+    end
+  end
+
+  def indexes(plan) = [plan["Index Name"], *plan.fetch("Plans", []).flat_map { |part| indexes(part) }].compact
 
   def decide(application) = Quoting::Decisions.ensure(@agency.id, application.id, carriers: ["larkmoor"]).fetch("larkmoor").answer.then { |answer| [answer.outcome, answer.reason] }
 

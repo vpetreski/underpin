@@ -7,7 +7,7 @@ module Quoting
     def perform(tenant_id, payload)
       carrier = payload.fetch("carrier")
       waiting = Access::Tenancy.within(tenant_id) do
-        DecisionRow.where(carrier:, superseded_by: "step_back").where(<<~SQL).distinct.pluck(:application_id)
+        DecisionRow.can_still_start.where(carrier:, superseded_by: "step_back").where(<<~SQL).distinct.pluck(:application_id)
           not exists (select from decisions newer
                       where newer.application_id = decisions.application_id and newer.application_version = decisions.application_version
                         and newer.carrier = decisions.carrier and newer.superseded_at is null)

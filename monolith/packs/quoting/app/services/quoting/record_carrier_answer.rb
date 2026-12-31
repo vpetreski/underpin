@@ -34,12 +34,11 @@ module Quoting
       def issue(request, decision, answer)
         application = Intake::Applications.get(request.application_id)
         bindable = decision.answer.outcome == :accept && answer.premium
-        effective_on = Date.iso8601(decision.applicant.fetch("effective_on"))
         quote = QuoteRow.create!(
           quote_request_id: request.id, application_id: request.application_id, application_version: request.application_version,
           carrier: request.carrier, line: application.line, state: application.state, status: bindable ? "bindable" : "referred",
           premium: answer.premium, cover_limit: request.cover_limit, deductible: request.deductible, version: answer.revision,
-          outcome: decision.outcome, reason: decision.reason, rulebook: decision.rulebook, effective_on:, expires_at: LIFE.from_now
+          outcome: decision.outcome, reason: decision.reason, rulebook: decision.rulebook, effective_on: decision.effective_on, expires_at: LIFE.from_now
         )
         decision.update!(quoted_at: Time.current)
         request.update!(status: "quoted")

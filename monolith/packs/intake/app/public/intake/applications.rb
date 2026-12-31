@@ -60,6 +60,8 @@ module Intake
       def get(id) = snapshot(Submission.find_by(id:) || missing!)
       def hold(id) = snapshot(Submission.lock.find_by(id:) || missing!)
       def hold_shared(id) = snapshot(Submission.lock("for share").find_by(id:) || missing!)
+      # A query for a condition of theirs: id and version of every application that is not bound.
+      def open_versions = Submission.where(closed_at: nil).select(:id, :version)
       def close(id) = Submission.where(id:).update_all(closed_at: Time.current)
 
       private

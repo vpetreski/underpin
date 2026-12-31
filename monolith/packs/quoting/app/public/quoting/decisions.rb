@@ -106,7 +106,7 @@ module Quoting
         DecisionRow.insert(
           { tenant_id: Access::Tenancy.current!, application_id: application.id, application_version: application.version, carrier:,
             outcome: result.answer.outcome, field: result.answer.field, reason: result.answer.reason, rulebook: result.rulebook,
-            applicant: application.applicant(carrier:, quoted_on: today), comparison: result.comparison, created_at: Time.current },
+            applicant: application.applicant(carrier:, quoted_on: today), effective_on: application.effective_on, comparison: result.comparison, created_at: Time.current },
           unique_by: :index_decisions_current, returning: :id
         ).rows.flatten.first
       end

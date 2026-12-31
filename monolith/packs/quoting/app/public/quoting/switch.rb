@@ -64,15 +64,16 @@ module Quoting
         end
       end
 
-      # Asks for no proof and no service. Everything that has no quote yet is decided again by the legacy code. The
-      # steps below `service` compare with that code, so they know its rulebook only.
+      # Asks for no proof and no service. What is still open is decided again by the legacy code; what is over stays as it is, so
+      # that a step back takes no longer after years than on the first day. The steps below `service` compare with that code, so
+      # they know its rulebook only.
       def back!(operator, carrier, from:)
         carrier = known(carrier)
         attempt(operator, carrier) do
           row = hold(carrier, from)
           refuse!(:at_the_start, "The legacy code already answers.") if row.state == "legacy"
 
-          DecisionRow.current.where(carrier:, quoted_at: nil).update_all(superseded_at: Time.current, superseded_by: "step_back")
+          DecisionRow.still_open.where(carrier:).update_all(superseded_at: Time.current, superseded_by: "step_back")
           Access::Outbox.add("switch.stepped_back", carrier:)
           move(operator, row, STATES[STATES.index(row.state) - 1], rulebook: Rulebook.legacy_id)
         end
