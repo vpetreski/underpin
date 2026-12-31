@@ -17,6 +17,7 @@ class WebTest < ActionDispatch::IntegrationTest
     quote = quotes_of(@agency, application).fetch("larkmoor")
 
     get "/quotes/#{quote.id}/confirmation"
+    assert_select "dd", text: "Bea's Bistro"
     assert_select "dd", text: "$#{ActiveSupport::NumberHelper.number_to_delimited(quote.premium)}"
     fields = css_select("form[action='/quotes/#{quote.id}/bind'] input[type=hidden]").to_h { |input| [input["name"], input["value"]] }
     post "/quotes/#{quote.id}/bind", params: fields
@@ -46,6 +47,10 @@ class WebTest < ActionDispatch::IntegrationTest
   test "who signed out is out, with every token that came from the session" do
     sign_in(@agency)
     token = post("/session/token", params: { audience: "v2" }, headers: { "X-CSRF-Token" => csrf("/") }) && response.parsed_body.fetch("access_token")
+    post "/session/token.json", params: { audience: "agents", agent: @agency.client_id, scope: "quotes:read" }, headers: { "X-CSRF-Token" => csrf("/") }
+    assert_equal "quotes:read", Access::Tokens.claims(response.parsed_body.fetch("access_token"), audience: :agents)["scope"]
+    post "/session/token.json", params: { audience: "agents", agent: @agency.client_id, scope: "policies:bind" }, headers: { "X-CSRF-Token" => csrf("/") }
+    assert_response :unprocessable_content
     v2(:get, "applications/0", token)
     assert_response :not_found
     delete "/sign_out", headers: { "X-CSRF-Token" => csrf("/") }

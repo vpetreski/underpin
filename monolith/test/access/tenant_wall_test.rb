@@ -48,7 +48,7 @@ class TenantWallTest < ActiveSupport::TestCase
         agency = agencies[number % 2]
         25.times do
           seen = Access::Tenancy.within(agency.id) { Access::User.pluck(:tenant_id) }
-          wrong << seen unless seen == [agency.id]
+          wrong << seen unless seen.uniq == [agency.id]
         end
       ensure
         ActiveRecord::Base.connection_handler.clear_active_connections!

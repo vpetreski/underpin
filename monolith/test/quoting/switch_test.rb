@@ -19,6 +19,24 @@ class SwitchTest < ActiveSupport::TestCase
     assert_equal 6, audit(@agency, "switch.moved").size
   end
 
+  test "only an operator moves it, forward and back, and every refusal is written down" do
+    agent = @operator.with(agent: @agency.client_id)
+    rosa = approver(@agency)
+    { @agency.actor => :role_missing, rosa => :role_missing, agent => :agent_has_no_role }.each do |actor, code|
+      assert_refused(code) { Quoting::Switch.forward!(actor, :larkmoor, from: "legacy") }
+      assert_equal "legacy", state
+    end
+    forward("legacy")
+    assert_refused(:role_missing) { Quoting::Switch.back!(rosa, :larkmoor, from: "shadow") }
+    assert_refused(:bound_too_high) { forward("shadow") }
+    Access::Sessions.sign_out(@operator)
+    assert_refused(:session_ended) { back("shadow") }
+    assert_equal "shadow", state
+    seen = audit(@agency, "switch.move.refused")
+    assert_equal %w[role_missing role_missing agent_has_no_role role_missing bound_too_high session_ended], seen.map { |entry| entry.dig("data", "code") }
+    assert_equal [@agency.client_id], seen.filter_map { |entry| entry["act"] }
+  end
+
   test "one wrong hash is no proof" do
     %i[prover schema legacy_source evaluator_source rulebook].each do |name|
       write_certificate(name => sha("prover.rb").reverse)

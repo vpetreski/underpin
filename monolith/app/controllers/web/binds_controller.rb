@@ -5,6 +5,7 @@ module Web
   class BindsController < BaseController
     def new
       @quote = Quoting::Quotes.find(actor, params[:id])
+      @business_name = Intake::Applications.find(actor, @quote.application_id).business_name
       @confirmation = Policies::Confirmation.issue(actor, @quote)
       respond_to do |format|
         format.html

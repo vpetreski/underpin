@@ -1,5 +1,6 @@
 <h1>Bind this quote?</h1>
 <dl>
+  <dt>For</dt><dd><%= @business_name %></dd>
   <dt>Carrier</dt><dd><%= @quote.carrier.capitalize %></dd>
   <dt>Premium for a year</dt><dd><%= @quote.premium ? number_to_currency(@quote.premium, precision: 0) : "not priced" %></dd>
   <dt>Cover</dt><dd><%= number_to_currency(@quote.cover_limit, precision: 0) %>, deductible <%= number_to_currency(@quote.deductible, precision: 0) %></dd>

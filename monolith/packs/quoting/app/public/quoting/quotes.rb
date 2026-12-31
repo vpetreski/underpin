@@ -11,7 +11,17 @@ module Quoting
     # One line per carrier: what it thinks of the applicant, and whether it was asked for a price.
     Line = Data.define(:carrier, :outcome, :field, :reason, :rulebook, :request)
 
+    Opinion = Data.define(:carrier, :outcome, :field, :reason, :rulebook)
+
     class << self
+      # What the carriers think of the applicant. Nobody is asked for a price.
+      def appetite(actor, application_id)
+        actor.allow!("quotes:read")
+        Decisions.ensure(actor.tenant_id, application_id).values.sort_by(&:carrier).map do |decision|
+          Opinion.new(carrier: decision.carrier, outcome: decision.answer.outcome, field: decision.answer.field, reason: decision.answer.reason, rulebook: decision.rulebook)
+        end
+      end
+
       # The part that may wait for the appetite service. It opens its own transactions, so call it before `request`.
       def prepare(actor, application_id)
         actor.allow!("quotes:run")

@@ -20,7 +20,8 @@ class RuleChangesTest < ActionDispatch::IntegrationTest
     approve
     assert_equal @next, change.rulebook
     moved = audit(@agency, "switch.moved").last
-    assert_equal [@next, @agency.actor.user_id], moved["data"].values_at("rulebook", "approved_by")
+    assert_equal [@next, approver(@agency).user_id], moved["data"].values_at("rulebook", "approved_by")
+    assert_equal operator(@agency).user_id, moved["sub"]
     assert_equal [:refer, @next], decide.then { |decision| [decision.answer.outcome, decision.rulebook] }
   end
 
@@ -34,11 +35,43 @@ class RuleChangesTest < ActionDispatch::IntegrationTest
 
   test "an agent and an ended session approve nothing, nor does somebody who read another list" do
     digest = Quoting::RuleChanges.find(@agency.actor, @next).digest
-    assert_refused(:agent_cannot_approve) { Quoting::RuleChanges.approve!(agent_of(@agency), @next, digest:) }
-    assert_refused(:change_changed) { Quoting::RuleChanges.approve!(@agency.actor, @next, digest: "x") }
-    Access::Sessions.sign_out(@agency.actor)
-    assert_refused(:agent_cannot_approve) { Quoting::RuleChanges.approve!(@agency.actor, @next, digest:) }
+    rosa = approver(@agency)
+    assert_refused(:agent_cannot_approve) { Quoting::RuleChanges.approve!(rosa.with(agent: @agency.client_id), @next, digest:) }
+    assert_refused(:change_changed) { Quoting::RuleChanges.approve!(rosa, @next, digest: "x") }
+    Access::Sessions.sign_out(rosa)
+    assert_refused(:agent_cannot_approve) { Quoting::RuleChanges.approve!(rosa, @next, digest:) }
     assert_empty audit(@agency, "rulebook.approved")
+    assert_equal %w[agent_cannot_approve change_changed agent_cannot_approve], refusals("rulebook.approve")
+  end
+
+  test "only a rules approver approves, and it is written down who else tried" do
+    digest = Quoting::RuleChanges.find(@agency.actor, @next).digest
+    [@agency.actor, operator(@agency)].each { |person| assert_refused(:role_missing) { Quoting::RuleChanges.approve!(person, @next, digest:) } }
+    assert_empty audit(@agency, "rulebook.approved")
+    assert_equal [@agency.actor.user_id, operator(@agency).user_id], audit(@agency, "rulebook.approve.refused").map { |entry| entry["sub"] }
+  end
+
+  test "one person with both roles cannot do both for the same list" do
+    olga = both_roles(@agency)
+    approve(olga)
+    assert_refused(:second_person_needed) { change(as: olga) }
+    assert_equal ["second_person_needed"], refusals("switch.move")
+    approve
+    assert_equal @next, change(as: olga).rulebook
+    assert_equal approver(@agency).user_id, audit(@agency, "switch.moved").last.dig("data", "approved_by")
+  end
+
+  test "whoever approved with both roles needs another operator" do
+    approve(both_roles(@agency))
+    assert_equal @next, change.rulebook
+  end
+
+  test "the words that were read are signed as well as the list" do
+    approve
+    path = "changes/#{@next}.json"
+    claims = JSON.parse(File.read(File.join(proof_root, path)))
+    write_proof(path, JSON.generate(claims.merge("summary" => [claims["summary"].first.merge("to" => "decline")])))
+    assert_refused(:changes_not_approved) { change }
   end
 
   test "a proof that starts at another rulebook, a wrong hash and a missing proof do not count" do
@@ -76,6 +109,13 @@ class RuleChangesTest < ActionDispatch::IntegrationTest
 
   test "the person reads the list on a page and approves it there" do
     sign_in(@agency)
+    token = csrf("/rulebooks/#{@next}")
+    assert_select "form[action$='/approval']", 0
+    post "/rulebooks/#{@next}/approval", params: { digest: Quoting::RuleChanges.find(@agency.actor, @next).digest, authenticity_token: token }
+    assert_response :forbidden
+    delete "/sign_out", headers: { "X-CSRF-Token" => csrf("/") }
+
+    sign_in(@agency, email: "rosa@#{@agency.slug}.example")
     get "/rulebooks/#{@next}"
     assert_select "td", "accept"
     assert_select "td", "quoted_on: 2026-12-31, state: NY"
@@ -91,8 +131,9 @@ class RuleChangesTest < ActionDispatch::IntegrationTest
 
   private
 
-  def approve = Quoting::RuleChanges.approve!(@agency.actor, @next, digest: Quoting::RuleChanges.find(@agency.actor, @next).digest)
-  def change(from: rulebook, to: @next) = Quoting::Switch.change_rulebook!(operator(@agency), :larkmoor, from:, to:)
+  def approve(person = approver(@agency)) = Quoting::RuleChanges.approve!(person, @next, digest: Quoting::RuleChanges.find(person, @next).digest)
+  def change(from: rulebook, to: @next, as: operator(@agency)) = Quoting::Switch.change_rulebook!(as, :larkmoor, from:, to:)
+  def refusals(action) = audit(@agency, "#{action}.refused").map { |entry| entry.dig("data", "code") }
   def decide = Quoting::Decisions.ensure(@agency.id, make_application(@agency).id, carriers: ["larkmoor"]).fetch("larkmoor")
   def tally = within(@agency) { Quoting::ShadowTally.read(carrier: "larkmoor", rulebook:, evaluator_source: "e" * 64) }
 end

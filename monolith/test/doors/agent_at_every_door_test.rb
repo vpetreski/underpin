@@ -36,6 +36,31 @@ class AgentAtEveryDoorTest < ActionDispatch::IntegrationTest
     assert_nothing_bound(refusals: 0)
   end
 
+  test "what a person hands to an agent opens nothing here by itself" do
+    v2(:get, "applications/#{@quote.application_id}", handed_token(@agency))
+    assert_response :unauthorized
+    assert_equal "E401", v1(:post, "bind", handed_token(@agency), QuoteID: @quote.id, ConfirmationCode: @confirmation)["error_code"]
+    v2(:post, "quotes/#{@quote.id}/bind", handed_token(@agency), { confirmation: @confirmation })
+    assert_response :unauthorized
+    assert_nothing_bound(refusals: 0)
+  end
+
+  test "an agent approves no rules and moves no switch, whoever it acts for" do
+    agent = both_roles(@agency).with(agent: @agency.client_id, scopes: Access::Actor::SCOPES)
+    write_certificate
+    id = write_change(2)
+    assert_refused(:agent_has_no_role) { Quoting::Switch.forward!(agent, :larkmoor, from: "legacy") }
+    assert_refused(:agent_cannot_approve) { Quoting::RuleChanges.approve!(agent, id, digest: Quoting::RuleChanges.find(agent, id).digest) }
+  end
+
+  test "an agent sees nothing of another agency" do
+    token = agent_token(make_agency)
+    ["applications/#{@quote.application_id}", "applications/#{@quote.application_id}/appetite", "applications/#{@quote.application_id}/quotes", "quotes/#{@quote.id}"].each do |path|
+      v2(:get, path, token)
+      assert_response :not_found
+    end
+  end
+
   test "a person's own API token without a confirmation from the web app binds nothing" do
     v2(:post, "quotes/#{@quote.id}/bind", person_token(@agency, :v2), {})
     assert_equal [403, "confirmation_missing"], [response.status, response.parsed_body["code"]]

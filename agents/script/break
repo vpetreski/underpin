@@ -1,0 +1,50 @@
+# frozen_string_literal: true
+
+# Takes one control of this server away at a time, in a copy, and runs the tests that should notice. Run it with BREAK=1 script/test,
+# or BREAK=token for the ones whose name contains "token". The controls of the monolith have their own list in monolith/script/break.
+require "fileutils"
+require "open3"
+
+LIB = "lib/agents"
+
+# name => [file, what stands there, what stands there afterwards, tests]
+BREAKS = {
+  "door: any token of the monolith" => ["lib/agents.rb", 'verifier = MCP::Server::OAuth::JWTVerifier.new(resource_metadata: metadata,',
+                                        'verifier = Class.new(MCP::Server::OAuth::JWTVerifier) { def decode(token) = JWT.decode(token, @key, true, algorithm: "ES256") }.new(resource_metadata: metadata,', "for_this_server"],
+  "door: the person's token goes through" => ["#{LIB}/door.rb", "token: tool && exchanged(person, tool)", "token: person.token", "each_tool"],
+  "door: every scope for every tool" => ["#{LIB}/door.rb", "exchange(person.token, Tools::SCOPES.fetch(tool))", "exchange(person.token, Tools::SCOPES.values.flatten.uniq)", "each_tool"],
+  "door: a missing scope is not said" => ["#{LIB}/door.rb", 'when "invalid_scope"', 'when "never"', "may_only_read"],
+  "door: an ended session is not said" => ["#{LIB}/door.rb", 'when "invalid_grant"', 'when "never"', "signed_out"],
+  "door: any revision" => ["#{LIB}/door.rb", "return if asked == VERSION", "return", "only_this_revision"],
+  "door: any site and any name" => ["lib/agents.rb", "stateless: true,", "stateless: true, dns_rebinding_protection: false,", "another_site"],
+  "log: what the client sent" => ["#{LIB}/door.rb", 'METHODS.include?(method) ? method : "other"', "method", "in_the_log"],
+  "log: which tool the client named" => ["#{LIB}/door.rb", ' && Tools::SCOPES.key?(env["HTTP_MCP_NAME"])', "", "in_the_log"],
+  "applicant: the agent reads the name" => ["#{LIB}/tools.rb", '{ application_id: made["id"], next:', '{ application_id: made["id"], business_name: made["business_name"], next:', "business_name"],
+  "missing: nobody says that it is" => ["#{LIB}/tools.rb", 'line["outcome"] == "needs_answer"', "false", "missing_answer"],
+  "missing: a field without a question" => ["#{LIB}/questions.rb", /^    coast_feet:.*\n/, "", "a_question_for_every"],
+  "bind: the page of a quote that cannot be bound" => ["#{LIB}/tools.rb", 'unless quote["status"] == "bindable"', "if false", "the_person_binds"],
+  "once: a lost answer makes a second application" => ["#{LIB}/tools.rb", "answers, once: true", "answers", "sent_twice"]
+}.freeze
+
+wanted = BREAKS.select { |name, _| %w[1 all].include?(ENV["BREAK"]) || name.include?(ENV.fetch("BREAK")) }
+# One after the other: they share a monolith, and with it one audit.
+all = wanted.each_with_index.map do |(name, (file, before, after, tests)), number|
+  dir = "/tmp/break-#{number}/agents"
+  FileUtils.mkdir_p(dir)
+  FileUtils.cp_r(Dir["*"], dir)
+  FileUtils.cp_r("../monolith", "/tmp/break-#{number}")
+  text = File.read("#{dir}/#{file}")
+  # Exactly one place. A break that no longer fits the code is an error, not a pass.
+  raise "#{name}: found #{text.scan(before).size} times in #{file}" unless text.scan(before).size == 1
+
+  File.write("#{dir}/#{file}", text.sub(before) { after })
+  output, status = Open3.capture2e("ruby", "test/agents_test.rb", "-n", "/#{tests}/", chdir: dir)
+  counted = output[/[1-9]\d* runs, .*$/]
+  # Tests that did not run say nothing about the control.
+  noticed = !status.success? && !counted.nil?
+  puts format("%-8s %-52s %s", noticed ? "noticed" : "MISSED", name, counted || output.lines.last(8).join)
+  noticed
+end
+
+puts "#{all.count(true)} of #{all.size} noticed"
+exit(all.any? && all.all?)

@@ -62,7 +62,8 @@ Underpin::Bound.upper(mismatches:, requests:, alpha: 0.05)   # valid while it is
 in `before`): `{ equal, checked_at, prover, schema, legacy_source, evaluator_source, rulebook, before, summary, regions, reason_changes, witness, paths, leaves_replayed }`.
 
 The five names `prover`, `schema`, `legacy_source`, `evaluator_source` and `rulebook` are SHA-256 values of the bytes they name; where a name stands for several files, of their bytes one after the other in the order of their paths. The list of
-files is `Proof::FILES`. The switch computes them again. One different hash means no proof. `summary` is what a person reads before signing a change; the signature is for `regions`.
+files is `Proof::FILES`. The switch computes them again. One different hash means no proof. A person who approves a change signs `before`, `rulebook`, `summary` and `regions` together: the summary is
+what the person reads, the regions are what will happen.
 
 ## Appetite service over HTTP
 
@@ -79,7 +80,9 @@ the service. The check and the step are one transaction. `spec/` holds the model
 - **What runs is what was proved.*** A step pins the rulebook id and the evaluator hash of its certificate to the route. A new rulebook or a new evaluator changes no answer until the lever moves again; an answer from another evaluator than
   the pinned one is a failed answer.
 - **The first move changes no answer.** It goes to rulebook v01, which is what the legacy code does, and needs `equal: true`.
-- **A later rulebook may change answers.*** From one version to the next, on a route in `service`: the certificate lists the regions whose answer changes, and a named person has approved the digest of exactly that list. Both are in the audit.
+- **A later rulebook may change answers.*** From one version to the next, on a route in `service`: the certificate lists the regions whose answer changes, and a named person has approved the digest of exactly that list and its summary. Both are in the audit.
+- **Who may.** Only a person with the role `operator`, signed in at that moment, moves the switch, in either direction. Only a person with the role `rules_approver` approves a changed list. Whoever moves the switch to a changed
+  rulebook is not the one approver of its list: it takes two people. An agent has no role. A refusal is in the audit.
 - **What is stored** with an application is the answer and the rulebook id, not the route. An answer of the legacy code is stored with the id of v01.
 - **After a step back**, applications without a quote are decided again by the legacy code. An answer of the service that was still on its way is thrown away.* Issued quotes keep their answer.
 - **A changed `effective_on`** always means a new decision. A quote that was given for the old date is withdrawn.*
@@ -94,3 +97,18 @@ the service. The check and the step are one transaction. `spec/` holds the model
 ## Results
 
 `reports/results.json`: one key per check, each `{ "pass": true, "command": "...", "at": "..." }`. `drill` also has `requests` and `failed`.
+
+## Tokens and agents
+
+Every token is signed by the monolith, has one audience and lives for minutes. None is worth anything after the session it came from has ended.
+
+| Audience | Who holds it | How to get it | Can lead to a bind |
+|---|---|---|---|
+| `underpin:v1`, `underpin:v2` | the person's own programs | `POST /session/token` with `audience` | with a confirmation from the web app |
+| the address of the agents' server (`AGENTS_URL`) | an agent, handed over by the person | `POST /session/token` with `audience=agents`, `agent`, and `scope` to give less than everything | never |
+| `underpin:v2`, with `act` | the agents' server, for one call | `POST /oauth/token` (RFC 8693) with the token above as `subject_token` | never |
+
+- A token names an agent (`may_act`) if, and only if, it is for the agents' server. Such a token opens no API. Only that agent can exchange it, with its own secret, for scopes that the person gave it and the agency allows it.
+- An exchanged token cannot be exchanged again. No scope for a bind can be had through the exchange, and the bind refuses every token with `act`.
+- `agents/` speaks MCP 2026-07-28 and calls API v2. It binds nothing: it returns the address of the page on which the person can.
+- `GET /api/v2/applications/{id}/appetite` says what the six carriers think, without asking them for a price.

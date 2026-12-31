@@ -91,8 +91,6 @@ module StandIns
     within(agency) { Quoting::ShadowTally.create!(carrier: carrier.to_s, rulebook:, evaluator_source:, requests:, mismatches:, answered_in_a_row:) }
   end
 
-  def operator(agency) = agency.actor.with(user_id: nil, agent: "operator:test", session_id: nil, scopes: [])
-
   # Moves the switch step by step, with a proof and with evidence.
   def switch_to(agency, carrier, state)
     write_certificate

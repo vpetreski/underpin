@@ -25,8 +25,9 @@ module Quoting
     def missing? = @claims.empty?
     def equal? = @claims[:equal] == true
 
-    # Names this change and no other: from where, to where, and for whom it changes something.
-    def changes_digest = Digest::SHA256.hexdigest(JSON.generate([before, rulebook, regions]))
+    # Names this change and no other: from where, to where, for whom it changes something, and the words in which that
+    # was shown to the person who signs.
+    def changes_digest = Digest::SHA256.hexdigest(JSON.generate([before, rulebook, summary, regions]))
 
     # => what is wrong, [] when every byte is the one that was proved. `running` is the hash the service gives for its
     # own evaluator. Whether equal or not is a question of its own.

@@ -2,7 +2,7 @@
 
 module Quoting
   # Who answers for one tenant and one carrier: the legacy code or the service. One step at a time. Forward only while
-  # the proof holds and, from `shadow` on, the traffic agrees; back always.
+  # the proof holds and, from `shadow` on, the traffic agrees; back always. A person with the role `operator` moves it.
   module Switch
     STATES = %w[legacy shadow canary service].freeze
     LIMIT = 0.001
@@ -28,7 +28,7 @@ module Quoting
       def forward!(operator, carrier, from:)
         carrier = known(carrier)
         running = running_evaluator(Certificate.of_the_move.rulebook)
-        Access::Tenancy.within(operator.tenant_id) do
+        attempt(operator, carrier) do
           row = hold(carrier, from)
           to = STATES[STATES.index(row.state) + 1] || refuse!(:at_the_end, "The service already answers.")
           certificate = Certificate.of_the_move
@@ -43,11 +43,11 @@ module Quoting
       end
 
       # From one version of the rules to another, once the service answers. `from` is the rulebook the operator saw. Answers
-      # may change here, but only for the applicants on a list that a person has approved.
+      # may change here, but only for the applicants on a list that another person has approved.
       def change_rulebook!(operator, carrier, from:, to:)
         carrier = known(carrier)
         running = running_evaluator(Certificate.of_change(to).rulebook)
-        Access::Tenancy.within(operator.tenant_id) do
+        attempt(operator, carrier) do
           row = hold(carrier, "service")
           refuse!(:moved_meanwhile, "The rulebook is #{row.rulebook}.") unless row.rulebook == from
 
@@ -55,10 +55,12 @@ module Quoting
           problems = certificate.problems(running:)
           problems << :another_change unless certificate.before == from && certificate.rulebook == to
           check_proof!(problems)
-          approved_by = RuleChanges.approved_by(certificate.changes_digest)
-          refuse!(:changes_not_approved, "Nobody has approved whose answers change.") unless certificate.equal? || approved_by
+          approvers = RuleChanges.approvers(certificate.changes_digest)
+          others = approvers - [operator.user_id]
+          refuse!(:changes_not_approved, "Nobody has approved whose answers change.") unless certificate.equal? || approvers.any?
+          refuse!(:second_person_needed, "You approved this list. Somebody else has to approve it or to move the switch.") unless certificate.equal? || others.any?
 
-          move(operator, row, "service", approved_by:, rulebook: to, evaluator_source: certificate.evaluator_source)
+          move(operator, row, "service", approved_by: others.first, rulebook: to, evaluator_source: certificate.evaluator_source)
         end
       end
 
@@ -66,7 +68,7 @@ module Quoting
       # steps below `service` compare with that code, so they know its rulebook only.
       def back!(operator, carrier, from:)
         carrier = known(carrier)
-        Access::Tenancy.within(operator.tenant_id) do
+        attempt(operator, carrier) do
           row = hold(carrier, from)
           refuse!(:at_the_start, "The legacy code already answers.") if row.state == "legacy"
 
@@ -77,6 +79,17 @@ module Quoting
       end
 
       private
+
+      # Who asks is looked at in the transaction that makes the step, and a refusal leaves a trace as a step does.
+      def attempt(operator, carrier)
+        Access::Tenancy.within(operator.tenant_id) do
+          Access::Roles.require!(operator, Access::Roles::OPERATOR)
+          yield
+        end
+      rescue Access::Refused => e
+        Access::Audit.refused(operator, "switch.move", e.code, subject: "switch/#{carrier}")
+        raise
+      end
 
       def hold(carrier, from)
         SwitchRow.insert({ carrier:, tenant_id: Access::Tenancy.current! }, unique_by: %i[tenant_id carrier])

@@ -13,6 +13,7 @@ module Api
         once { [202, { carriers: Quoting::Quotes.request(actor, params[:id], decisions, **wanted).map(&:to_h) }] }
       end
 
+      def appetite = render(json: { carriers: Quoting::Quotes.appetite(actor, params[:id]).map(&:to_h) })
       def index = render(json: { quotes: Quoting::Quotes.for_application(actor, params[:id]).map { |quote| present(quote) } })
       def show = render(json: present(Quoting::Quotes.find(actor, params[:id])))
 

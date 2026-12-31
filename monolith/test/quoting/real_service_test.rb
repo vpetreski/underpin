@@ -52,7 +52,7 @@ class RealServiceTest < ActiveSupport::TestCase
     assert_refused(:changes_not_approved) { mend }
     change = Quoting::RuleChanges.find(@agency.actor, @v02)
     assert_includes change.summary.map { |kind| kind.values_at(:from, :to) }, ["accept", "needs_answer class_code"]
-    Quoting::RuleChanges.approve!(@agency.actor, @v02, digest: change.digest)
+    Quoting::RuleChanges.approve!(approver(@agency), @v02, digest: change.digest)
     assert_equal @v02, mend.rulebook
 
     assert_equal [:accept, nil, @v01], decide(shop), "a decision that was given stays"

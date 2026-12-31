@@ -1,20 +1,26 @@
 # frozen_string_literal: true
 
 module Access
-  # Signed tokens for the two API versions: one audience, few scopes, minutes of life.
+  # Signed tokens for the two API versions and for the agents' server: one audience, few scopes, minutes of life.
   module Tokens
     ISSUER = "https://underpin.example"
-    AUDIENCES = { v1: "underpin:v1", v2: "underpin:v2" }.freeze
+    AUDIENCES = { v1: "underpin:v1", v2: "underpin:v2", agents: ENV.fetch("AGENTS_URL", "http://localhost:7580/mcp") }.freeze
     PERSON_LIFE = 10.minutes
     AGENT_LIFE = 5.minutes
     ALGORITHM = "ES256"
 
     class << self
-      # For the web app of a signed-in person. `agent` names the one agent that may later act with it (may_act).
-      def for_person(actor, audience:, agent: nil)
+      # For the web app of a signed-in person. `agent` names the one agent that may later act with it (may_act). Such a token
+      # leaves the person's hands, so it is for the agents' server only: it opens neither API and never had the right to bind.
+      def for_person(actor, audience:, agent: nil, scopes: nil)
         raise Refused.new(:forbidden, :agent_refused, "An agent cannot get a person's token.") if actor.agent?
+        raise Refused.new(:invalid, :audience_invalid, "A token names an agent when it is for the agents' server, and only then.") unless agent.nil? == (audience != :agents)
 
-        claims = { scope: actor.scopes.join(" ") }
+        allowed = agent ? actor.scopes & Actor::AGENT_SCOPES : actor.scopes
+        scopes ||= allowed
+        raise Refused.new(:invalid, :scope_invalid, "Not to be had here: #{(scopes - allowed).join(" ")}.") if scopes.empty? || (scopes - allowed).any?
+
+        claims = { scope: scopes.join(" ") }
         claims[:may_act] = { sub: agent } if agent
         issue(actor, audience, PERSON_LIFE, claims)
       end
