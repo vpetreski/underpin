@@ -20,4 +20,4 @@ Row-level security in PostgreSQL, forced, and an application role that owns no t
 
 - Every access needs a transaction, reading too.
 - The Rails query cache is keyed by SQL text, which does not name the agency. So it is cleared when the agency changes; a test checks that.
-- The comparison of old and new counts over all agencies. Its table has no agency and holds only numbers.
+- The comparison of old and new counts over all agencies. Its table has no agency and holds only counts.

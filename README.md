@@ -8,7 +8,7 @@
 
 </div>
 
-In 1930 a telephone company in Indianapolis moved its eight-story building to the other side of the plot and turned it by ninety degrees. The people inside kept working and the telephones kept ringing. This repository does that with a decision
+In 1930 a telephone company in Indianapolis moved its eight-story building to the back of the plot and turned it by ninety degrees. The people inside kept working and the telephones kept ringing. This repository does that with a decision
 inside a Rails app.
 
 The Rails app sells insurance to small businesses. Its most important rule is **appetite**: does this insurance company want this kind of business at all? The rule grew for ten years inside the monolith. It has to become a service of its own, while
@@ -25,7 +25,7 @@ So the old method and the new service are both run over *every* applicant that t
 | Requests during the whole move under load | {{REQUESTS}} |
 | of them failed | {{FAILED}} |
 
-`time ruby proof/certify.rb` prints the first four, `./underpin drill` the last two. [Where each number is from](reports/README.md).
+`time ruby proof/certify.rb` prints the first four (it needs Ruby 4.1; `./underpin prove certificates` needs only Docker), `./underpin drill` the last two. [Where each number is from](reports/README.md).
 
 **What is invented:** the six insurance companies, their rules, the agencies, all traffic, and the ten years: the old code is written to behave like code that grew that long. The class codes and state laws are real, [with sources](docs/insurance.md). The cloud part is written and tested, and was never applied to an account.
 
@@ -38,14 +38,14 @@ git clone https://github.com/vpetreski/underpin && cd underpin
 ./underpin up       # the monolith, the service, PostgreSQL, two agencies with people
 ./underpin break    # change a rule by one dollar and watch the switch lock
 ./underpin drill    # the whole move under load, with a dead service and a step back
-./underpin test     # every test
+./underpin test     # every fast suite
 ./underpin down     # removes all of it
 ```
 
 ## Five ideas
 
 **1. Run the real method, not a description of it.** The [prover](prover) is a Ruby gem without dependencies. It calls the unchanged method again and again. A state or a class code is a real Ruby value, and the run splits when the method reads it.
-A number is a stand-in that splits the run when it is compared. What comes out is the full tree of decisions. When the prover meets something that it cannot follow, it refuses and names the line. It never guesses.
+A number is a stand-in that splits the run when it is compared. What comes out is the full tree of decisions. When the prover meets something that it cannot follow, it refuses and names the line. It is built never to guess.
 
 **2. Compare everybody.** Both trees become decision diagrams, for which equal means the same diagram. When two answers differ, you get the smallest applicant who is treated differently, checked against both real methods:
 
@@ -74,7 +74,7 @@ service is silent the old method answers, and the switch waits until the last 1,
 | [`spec/`](spec) | the switch as a TLA+ model, with twelve broken variants that must fail |
 | [`agents/`](agents) | the door for AI agents (MCP) |
 | [`infra/`](infra) | Terraform for AWS, a Helm chart, policies, and the tests for them |
-| [`site/`](site) | the demo: the same prover, in your browser |
+| [`site/`](site) | the demo: the same prover in your browser, with two of the six carriers |
 | [`docs/`](docs) | [system design](docs/system-design.md), [decisions](docs/adr), [threat model](docs/threat-model.md), [runbook](docs/runbooks/the-move.md), [what went wrong](docs/postmortem.md) |
 
 **In a hurry?** Read [`legacy.rb`](monolith/packs/appetite/app/public/appetite/legacy.rb), then [`switch.rb`](monolith/packs/quoting/app/public/quoting/switch.rb), then [`explorer.rb`](prover/lib/underpin/explorer.rb).

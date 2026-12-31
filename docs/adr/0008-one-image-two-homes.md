@@ -8,7 +8,7 @@ The service is small, holds no state, and is asked in bursts. It could live in K
 
 ## Decision
 
-Kubernetes first, because the monolith lives there and one way to run things is cheaper than two. The same image also starts as a Lambda function, with another command. What is proved is the evaluator, and its hash is the same in both.
+Kubernetes first, because the monolith would run there and one way to run things is cheaper than two. The same image also starts as a Lambda function, with another command. What is proved is the evaluator, and its hash is the same in both.
 
 ## What else was possible
 

@@ -8,7 +8,7 @@ The first design checked the proof at the moment of the step. The [TLA+ model](.
 
 ## Decision
 
-A step stores the rulebook and the evaluator that were proved next to the state of the switch. Every request names the rulebook. Every answer names the evaluator, and an answer from another one counts as a failure. New code or new rules change nothing until the switch moves again.
+A step stores the rulebook and the evaluator that were proved next to the state of the switch. Every request names the rulebook. Every answer names the evaluator, and an answer from another one counts as a failure. A new evaluator or new rules answer nobody until the switch moves again.
 
 ## What else was possible
 

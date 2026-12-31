@@ -12,10 +12,10 @@ Appetite. It is a function: facts and a rulebook in, an outcome out. It has no d
 
 ## What else was possible
 
-**A module inside the monolith, and no service.** Cheaper, and for one team it would be enough: the pack has a clean border today. The service earns its place only because its rules change on another rhythm than the application, and because others ask the same question.
+**A module inside the monolith, and no service.** Cheaper, and for one team it would be enough: the pack has a clean border today. The service earns its place only because its rules change on another rhythm than the application.
 
 **Prices first.** They are slower and would gain more from running apart. But they talk to carriers, wait for answers, and hold the state of a sale. A first extraction should be the one that can be undone.
 
 ## What it costs
 
-A call over the network where a method call was: half a second at worst, one more thing to run, and a way to go on without it.
+A call over the network where a method call was: about half a second when it goes wrong, one more thing to run, and a way to go on without it.

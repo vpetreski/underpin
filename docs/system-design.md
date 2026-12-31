@@ -47,16 +47,16 @@ Dates become ages on the side of the monolith, once, for both. So old and new al
 | `legacy` | the old method | nothing | the proof: no applicant gets another answer |
 | `shadow` | the old method | a job asks the service later and compares | the proof, the bound at or below 0.1%, and the last 1,000 requests answered in time |
 | `canary` | the service for one application in ten; where they disagree, the old method | both are compared | the same again |
-| `service` | the service; the old method if it does not answer in half a second | both are compared, until the first repaired rule | |
+| `service` | the service; the old method if it does not answer in time | both are compared, until the first repaired rule | |
 
 The switch stands for one agency and one carrier. A step forward happens in one transaction: lock the switch, read the certificate and hash the files again, read the bound, move, write the audit. It stores **what was proved** next to the state, namely the rulebook and the
-evaluator. An answer from anything else is a failed answer. So a deployment alone never changes what anybody hears.
+evaluator. An answer from anything else is a failed answer. So a new service answers nobody until the switch moves again. A change to the old method itself is a normal release of the monolith and takes effect at once; the next step is refused until it is proved again.
 
 A step back asks for nothing. Applications without a price are decided again by the old method, and an answer that was still on its way is thrown away. A price that somebody already has in hand stays as it is.
 
 ## When the service is gone
 
-A call has half a second and no retry. After the first failure in a request the other carriers are not asked again. The old method answers, its answer is stored with the rulebook it stands for, and the switch cannot move forward until 1,000 requests in a row were answered in time. The person notices half a second.
+A call has 0.2 seconds to connect, half a second to answer, and no retry. After the first failure in a request the other carriers are not asked again. The old method answers, its answer is stored with the rulebook it stands for, and the switch cannot move forward until 1,000 requests in a row were answered in time. The person notices half a second.
 There is no circuit breaker, so a long outage costs that half second for each new application. That is the first thing to add if this were real.
 
 While the service is gone, a carrier with a repaired rule gets the old, unrepaired answer. That is a choice: the answer from before the repair, instead of none.

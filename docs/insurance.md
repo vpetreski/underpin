@@ -1,15 +1,15 @@
 # The insurance in this repository
 
 For an engineer who has never worked in insurance. **The six carriers and all their rules are invented.** No real carrier or platform was a model for them. The class codes, the state laws and the federal notices are real,
-with a source for each. This is not legal advice.
+with a source for each, except one that we name (Ohio). This is not legal advice.
 
 ## What happens before a policy exists
 
-A small business wants insurance. An agent fills in one **application** and sends it to several **carriers** (insurance companies).
+A small business wants insurance. An insurance agency fills in one **application** and sends it to several **carriers** (insurance companies).
 
 1. **Appetite**: does this carrier want this kind of business at all? This is the decision that moves in this repository.
 2. **Quote**: a price for a precise cover, valid for a limited time.
-3. **Bind**: the agent accepts for the client. The carrier is now on the risk. A **binder** is "a temporary insurance contract delivered by the insurer to the insured" until the policy is there [1].
+3. **Bind**: a licensed person at the agency accepts for the client. The carrier is now on the risk. A **binder** is "a temporary insurance contract delivered by the insurer to the insured" until the policy is there [1].
 4. **Issue**: the policy itself.
 
 Four products (**lines**) are sold here:

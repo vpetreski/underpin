@@ -12,7 +12,7 @@ A proof first, then the comparison. The proof covers every applicant of the decl
 
 The comparison uses a beta-binomial confidence sequence. An ordinary bound is made for one look, and people look all day; `prover/test/bound_test.rb` computes how often it is then wrong. 4,741 requests without a difference are enough for 0.1%.
 
-A different answer and no answer are counted apart. A different answer stays in the count for good. A silence sets another counter back to zero, and the switch waits until 1,000 requests in a row were answered. When the service is silent the old method answers, so nobody's answer changes.
+A different answer and no answer are counted apart. A different answer stays in the count for good. A silence sets another counter back to zero, and the switch waits until 1,000 requests in a row were answered. When the service is silent the old method answers, so during the move nobody's answer changes.
 
 ## What else was possible
 
