@@ -50,6 +50,9 @@ change. `ruby proof/certify.rb` writes it. A signed-in person reads a summary an
 
 ## Limits
 
-- The bound holds with 95 % confidence if requests are independent and the rate is constant.
+- The bound holds with 95 % confidence if requests are independent and the rate is constant. It is about the requests that the service
+  answered; those it did not answer are counted apart (`answered_in_a_row`), and they may not be like the others.
+- The 1,000 answers in a row are in the order in which they were counted, not in which they were asked. In `service` one silence ends the
+  asking for that application, so the carriers after it are not asked and their count does not notice.
 - The audit chain shows a changed or removed entry. Somebody who owns the table can cut off its end; only a head that was noted elsewhere shows that.
 - The carriers are functions in this process, with the manners of real ones. No network lies between.

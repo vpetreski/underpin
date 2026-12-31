@@ -49,6 +49,7 @@ class CreateQuoting < ActiveRecord::Migration[8.1]
       t.jsonb :legacy, null: false
       t.jsonb :service
       t.string :failure
+      t.integer :took_ms, null: false
       t.datetime :created_at, null: false
       t.index %i[tenant_id decision_id]
       t.check_constraint "result in ('equal', 'different', 'failed')", name: "comparisons_result"
@@ -97,16 +98,18 @@ class CreateQuoting < ActiveRecord::Migration[8.1]
     tenant_reference :quotes, :quote_requests, :quote_request_id
     tenant_reference :quotes, :applications, :application_id
 
-    # Two counters per carrier, rulebook and evaluator over all tenants, because the bound is about the rules and a small agency
-    # would never see enough requests. No tenant, no applicant: nothing here belongs to anybody.
+    # Counters per carrier, rulebook and evaluator over all tenants, because the bound is about the rules and a small agency
+    # would never see enough requests. `requests` are the answered ones and `mismatches` the different answers among them; both only
+    # grow. `answered_in_a_row` is how many were answered since the last one that was not. No tenant, no applicant: nothing here belongs to anybody.
     create_table :shadow_tallies do |t|
       t.string :carrier, null: false
       t.string :rulebook, null: false
       t.string :evaluator_source, null: false
       t.bigint :requests, null: false, default: 0
       t.bigint :mismatches, null: false, default: 0
+      t.bigint :answered_in_a_row, null: false, default: 0
       t.index %i[carrier rulebook evaluator_source], unique: true
-      t.check_constraint "mismatches between 0 and requests", name: "shadow_tallies_counts"
+      t.check_constraint "mismatches between 0 and requests and answered_in_a_row between 0 and requests", name: "shadow_tallies_counts"
     end
     reversible do |direction|
       direction.up do

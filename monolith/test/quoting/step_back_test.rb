@@ -98,26 +98,36 @@ class StepBackTest < ActiveSupport::TestCase
     assert_equal ["within_appetite"], within(@agency) { Quoting::DecisionRow.where(application_id: application.id).pluck(:reason) }
   end
 
-  test "all carriers step back one after the other while one application is decided" do
-    carriers = Appetite::Fields::CARRIERS.map(&:to_s)
-    (carriers - ["larkmoor"]).each { |carrier| switch_to(@agency, carrier, :service) }
+  test "the lever moves at every try: the last one is decided while the lever waits, and nobody is turned away" do
     application = make_application(@agency)
-    # Each new try is met by the next move.
-    following = carriers.reverse.each_cons(2).to_h
-    Quoting::Engines.legacy = lambda do |facts|
-      following.delete(facts[:carrier].to_s)&.then { |carrier| step_back(carrier) }
+    asked = 0
+    another = nil
+    waited = nil
+    Quoting::Engines.legacy = lambda do |_facts|
+      asked += 1
+      if asked <= Quoting::Decisions::TRIES
+        step_back
+      else
+        another = Thread.new do
+          Quoting::Switch.forward!(operator(@agency), :larkmoor, from: "legacy").state
+        ensure
+          ActiveRecord::Base.connection_handler.clear_active_connections!
+        end
+        waited = another.join(1).nil?
+      end
       { outcome: :accept, field: nil, reason: :within_appetite }
     end
-    decisions = Quoting::Decisions.ensure(@agency.id, application.id)
-    assert_empty following
-    assert_equal carriers.sort, decisions.keys.sort
+    assert_equal [:accept, :within_appetite], decide(application)
+    assert waited, "the switch moved while the last try was under way"
+    assert_equal "shadow", another.value
+    assert_equal Quoting::Decisions::TRIES + 1, asked
   end
 
   private
 
   def decide(application) = Quoting::Decisions.ensure(@agency.id, application.id, carriers: ["larkmoor"]).fetch("larkmoor").answer.then { |answer| [answer.outcome, answer.reason] }
 
-  def step_back(carrier = :larkmoor)
-    Quoting::Switch.back!(operator(@agency), carrier, from: Quoting::Switch.status(@agency.id, carrier).state)
+  def step_back
+    Quoting::Switch.back!(operator(@agency), :larkmoor, from: Quoting::Switch.status(@agency.id, :larkmoor).state)
   end
 end

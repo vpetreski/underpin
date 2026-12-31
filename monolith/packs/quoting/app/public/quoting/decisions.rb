@@ -4,8 +4,7 @@ module Quoting
   # One current decision per application and carrier: the answer and the rulebook, not the way it came.
   module Decisions
     CANARY_PERCENT = 10
-    # Every carrier's switch can move while one application is decided, one after the other, and each move costs a try.
-    TRIES = Appetite::Fields::CARRIERS.size + 2
+    TRIES = 3
 
     Decision = Data.define(:id, :carrier, :answer, :rulebook, :application_version)
     Plan = Data.define(:carrier, :state, :switch_version, :rulebook, :evaluator_source)
@@ -13,24 +12,39 @@ module Quoting
 
     class << self
       # => { "larkmoor" => Decision, ... }. Asks only for what is not decided yet. No transaction is open while the
-      # service is asked, so before the answer is stored the application and the switch are looked at again.
+      # service is asked, so before the answer is stored the application and the switch are looked at again. If they moved each
+      # time, the last try holds both still and does without the service: nobody is turned away because of the switch.
       def ensure(tenant_id, application_id, carriers: Appetite::Fields::CARRIERS)
         carriers = carriers.map(&:to_s)
         TRIES.times do
           application, decided, plans = Access::Tenancy.within(tenant_id) { read(application_id, carriers) }
           return decided if plans.empty?
 
-          today = Time.current.to_date
-          if application.effective_on < today
-            raise Access::Refused.new(:conflict, :effective_date_passed, "The policy would start in the past. Change effective_on.")
-          end
+          today = day_of(application)
           results = answer_all(application, plans, today)
           Access::Tenancy.within(tenant_id) { store(application, plans, results, today) }
         end
-        raise Access::Refused.new(:conflict, :busy, "The application changed while it was decided. Try again.")
+        Access::Tenancy.within(tenant_id) { decide_under_lock(application_id, carriers) }
       end
 
       private
+
+      # The same order of locks as in `store`.
+      def decide_under_lock(application_id, carriers)
+        Intake::Applications.hold_shared(application_id)
+        SwitchRow.where(carrier: carriers).order(:carrier).lock("for share").load
+        application, _, plans = read(application_id, carriers)
+        today = day_of(application)
+        store(application, plans, answer_all(application, plans, today, ask: false), today)
+        read(application_id, carriers)[1]
+      end
+
+      def day_of(application)
+        today = Time.current.to_date
+        return today unless application.effective_on < today
+
+        raise Access::Refused.new(:conflict, :effective_date_passed, "The policy would start in the past. Change effective_on.")
+      end
 
       def read(application_id, carriers)
         application = Intake::Applications.get(application_id)
@@ -49,8 +63,8 @@ module Quoting
         Plan.new(carrier:, state:, switch_version: row&.version, rulebook: row&.rulebook || Rulebook.legacy_id, evaluator_source: row&.evaluator_source)
       end
 
-      def answer_all(application, plans, today)
-        service_down = false
+      def answer_all(application, plans, today, ask: true)
+        service_down = !ask
         plans.to_h do |plan|
           facts = Appetite::Facts.derive(application.applicant(carrier: plan.carrier, quoted_on: today))
           legacy = Answer.from(Engines.legacy.call(facts))

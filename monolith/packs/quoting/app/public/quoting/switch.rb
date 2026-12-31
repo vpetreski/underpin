@@ -6,9 +6,10 @@ module Quoting
   module Switch
     STATES = %w[legacy shadow canary service].freeze
     LIMIT = 0.001
+    ANSWERED_IN_A_ROW = 1_000
     ALPHA = 0.05
 
-    Status = Data.define(:carrier, :state, :version, :rulebook, :requests, :mismatches, :bound, :bound_holds)
+    Status = Data.define(:carrier, :state, :version, :rulebook, :requests, :mismatches, :bound, :bound_holds, :answered_in_a_row, :answers_in_time)
 
     class << self
       def status(tenant_id, carrier)
@@ -18,7 +19,8 @@ module Quoting
           rulebook = row&.rulebook || Rulebook.legacy_id
           tally = ShadowTally.read(carrier:, rulebook:, evaluator_source: row&.evaluator_source)
           bound = upper(tally)
-          Status.new(carrier:, state: row&.state || "legacy", version: row&.version || 0, rulebook:, **tally, bound:, bound_holds: bound <= LIMIT)
+          Status.new(carrier:, state: row&.state || "legacy", version: row&.version || 0, rulebook:, **tally, bound:, bound_holds: bound <= LIMIT,
+                     answers_in_time: tally[:answered_in_a_row] >= ANSWERED_IN_A_ROW)
         end
       end
 
@@ -34,7 +36,7 @@ module Quoting
           problems << :not_equal unless certificate.equal?
           problems << :not_the_old_rules unless certificate.rulebook == Rulebook.legacy_id
           check_proof!(problems)
-          check_bound!(carrier, certificate) unless row.state == "legacy"
+          check_traffic!(carrier, certificate) unless row.state == "legacy"
 
           move(operator, row, to, rulebook: certificate.rulebook, evaluator_source: certificate.evaluator_source)
         end
@@ -94,16 +96,17 @@ module Quoting
         status(operator.tenant_id, row.carrier)
       end
 
-      # Only what this evaluator answered for this rulebook counts. A new one starts at zero.
-      def check_bound!(carrier, certificate)
+      # Only what this evaluator answered for this rulebook counts. A new one starts at zero. Its answers have to be right, and
+      # it has to answer.
+      def check_traffic!(carrier, certificate)
         tally = ShadowTally.read(carrier:, rulebook: certificate.rulebook, evaluator_source: certificate.evaluator_source)
         bound = upper(tally)
-        return if bound <= LIMIT
-
-        refuse!(:bound_too_high, format("Up to %.3f %% of the requests could differ, after %d requests and %d mismatches.", bound * 100, *tally.values))
+        in_a_row = tally[:answered_in_a_row]
+        refuse!(:bound_too_high, "Up to #{format("%.3f", bound * 100)} % of the answers could differ, after #{tally[:requests]} answers and #{tally[:mismatches]} mismatches.") if bound > LIMIT
+        refuse!(:too_silent, "The service answered the last #{in_a_row} requests in time. It has to be #{ANSWERED_IN_A_ROW} in a row.") if in_a_row < ANSWERED_IN_A_ROW
       end
 
-      def upper(tally) = Engines.bound.call(**tally, alpha: ALPHA)
+      def upper(tally) = Engines.bound.call(**tally.slice(:requests, :mismatches), alpha: ALPHA)
 
       # The service says itself which evaluator it runs, in a real answer for the proved rulebook.
       def running_evaluator(rulebook)

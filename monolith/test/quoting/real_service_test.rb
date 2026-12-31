@@ -88,8 +88,8 @@ class RealServiceTest < ActiveSupport::TestCase
   def add_clean_requests(number)
     key = { carrier: "larkmoor", rulebook: @v01, evaluator_source: Appetite::EVALUATOR_SOURCE }
     within(@agency) do
-      Quoting::ShadowTally.count!(**key, mismatch: false)
-      Quoting::ShadowTally.where(key).update_all(["requests = requests + ?", number - 1])
+      Quoting::ShadowTally.count!(**key, result: "equal")
+      Quoting::ShadowTally.where(key).update_all(["requests = requests + :more, answered_in_a_row = answered_in_a_row + :more", { more: number - 1 }])
     end
   end
 end
