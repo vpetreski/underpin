@@ -4,7 +4,6 @@ set -eu
 # The image is read-only for this user, as in production, so the work is done in a copy.
 cp -R /app /tmp/work
 cd /tmp/work/monolith
-[ -f ../prover/lib/underpin/bound.rb ] || { cp -R test/standin/prover ..; echo "prover/ is not here: a stand-in for the bound takes its place"; }
 
 DATABASE_USER=underpin_owner DATABASE_PASSWORD="$OWNER_PASSWORD" RAILS_ENV=test bin/rails db:migrate >tmp/migrate.log 2>&1 || { cat tmp/migrate.log; exit 1; }
 [ "${1:-}" != smoke ] || exec ruby script/smoke

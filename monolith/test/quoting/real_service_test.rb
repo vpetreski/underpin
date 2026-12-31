@@ -58,6 +58,16 @@ class RealServiceTest < ActiveSupport::TestCase
     assert_equal [:needs_answer, :class_code], decide(make_application(@agency, class_code: "2017-453998"))
   end
 
+  test "the prover's own bound opens the step at 4,741 clean requests and not one earlier" do
+    Quoting::Engines.bound = nil
+    root = Rails.configuration.x.proof[:root]
+    Rails.configuration.x.proof[:root] = Rails.root.join("..").to_s
+    bound = Quoting::Engines.bound
+    Rails.configuration.x.proof[:root] = root
+    upper = ->(requests, mismatches = 0) { bound.call(requests:, mismatches:, alpha: Quoting::Switch::ALPHA) }
+    assert_equal [true, false, false, false], [upper.(4_741), upper.(4_740), upper.(4_741, 1), upper.(0)].map { |rate| rate <= Quoting::Switch::LIMIT }
+  end
+
   private
 
   def decide(application) = Quoting::Decisions.ensure(@agency.id, application.id, carriers: ["larkmoor"]).fetch("larkmoor").answer.then { |answer| [answer.outcome, answer.field] }
