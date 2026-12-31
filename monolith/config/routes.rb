@@ -2,6 +2,8 @@
 
 Rails.application.routes.draw do
   get "up", to: "health#show"
+  get "healthz", to: "health#live"
+  get "readyz", to: "health#show"
   post "oauth/token", to: "token_exchanges#create"
 
   namespace :api, defaults: { format: :json } do
