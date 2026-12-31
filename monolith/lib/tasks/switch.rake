@@ -13,6 +13,12 @@ namespace :switch do
     Quoting::Engines.carriers.each_key { |carrier| show(Quoting::Switch.status(operator(args[:agency]).tenant_id, carrier)) }
   end
 
+  task :rulebook, %i[agency carrier from to] => :environment do |_, args|
+    show(Quoting::Switch.change_rulebook!(operator(args[:agency]), args[:carrier], from: args[:from], to: args[:to]))
+  rescue Access::Refused => e
+    abort("#{e.code}: #{e.message}")
+  end
+
   { forward: :forward!, back: :back! }.each do |name, step|
     task name, %i[agency carrier from] => :environment do |_, args|
       show(Quoting::Switch.public_send(step, operator(args[:agency]), args[:carrier], from: args[:from]))

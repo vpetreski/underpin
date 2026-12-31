@@ -29,9 +29,9 @@ module StandIns
       sleep 1.5 if mode == :hangs
       return [500, {}, ["no"]] if mode == :breaks
       return [200, {}, ["<html>"]] if mode == :babbles
-      return [409, {}, ["{}"]] unless asked[:rulebook] == rulebook
+      return [409, {}, ["{}"]] unless [*rulebook].include?(asked[:rulebook])
 
-      [200, { "content-type" => "application/json" }, [JSON.generate({ rulebook:, evaluator_source:, **rules.call(asked[:facts]) })]]
+      [200, { "content-type" => "application/json" }, [JSON.generate({ rulebook: asked[:rulebook], evaluator_source:, **rules.call(asked[:facts]) })]]
     end
   end
 
@@ -45,10 +45,10 @@ module StandIns
     write_proof("rulebook.json", JSON.generate({ version: SecureRandom.hex(8) }))
     { "prover.rb" => "prover", "schema.rb" => "schema", "legacy.rb" => "legacy" }.each { |name, text| write_proof(name, text) }
     @proof_before = Rails.configuration.x.proof
-    Rails.configuration.x.proof = { root: proof_root, certificate: "certificate.json", rulebook: "rulebook.json", prover: ["prover.rb"], schema: ["schema.rb"],
+    Rails.configuration.x.proof = { root: proof_root, certificate: "certificate.json", rulebook: "rulebook.json", rulebooks: "rulebook*.json", changes: "changes", prover: ["prover.rb"], schema: ["schema.rb"],
                                     legacy_source: ["legacy*.rb"] }
     @rulebook = sha("rulebook.json")
-    Quoting::Rulebook.instance_variable_set(:@current_id, nil)
+    Quoting::Rulebook.instance_variable_set(:@legacy_id, nil)
     Quoting::Engines.legacy = ACCEPT
     Quoting::Engines.bound = ->(mismatches:, requests:, alpha:) { requests.zero? ? 1.0 : (mismatches + 3.0) / requests }
     Quoting::Engines.service = Quoting::AppetiteClient.new("http://127.0.0.1:9") # nobody listens there
@@ -58,7 +58,7 @@ module StandIns
     @service&.stop
     %i[legacy service bound carriers].each { |name| Quoting::Engines.public_send(:"#{name}=", nil) }
     Rails.configuration.x.proof = @proof_before
-    Quoting::Rulebook.instance_variable_set(:@current_id, nil)
+    Quoting::Rulebook.instance_variable_set(:@legacy_id, nil)
     FileUtils.remove_entry(proof_root)
   end
 
@@ -71,9 +71,18 @@ module StandIns
   def write_proof(name, text) = File.write(File.join(proof_root, name), text)
   def sha(name) = Digest::SHA256.file(File.join(proof_root, name)).hexdigest
 
-  def write_certificate(**changes)
-    write_proof("certificate.json", JSON.generate({ equal: true, checked_at: "2026-12-31T00:00:00Z", prover: sha("prover.rb"), schema: sha("schema.rb"),
+  def write_certificate(file: "certificate.json", **changes)
+    write_proof(file, JSON.generate({ equal: true, checked_at: "2026-12-31T00:00:00Z", prover: sha("prover.rb"), schema: sha("schema.rb"),
       legacy_source: sha("legacy.rb"), evaluator_source: "e" * 64, rulebook:, regions: 1, leaves_replayed: 1, **changes }))
+  end
+
+  # The next version of the rules, and the proof of what it changes. => its id
+  def write_change(version, before: rulebook, **changes)
+    write_proof("rulebook_v#{version}.json", JSON.generate({ version:, made: SecureRandom.hex(8) }))
+    id = sha("rulebook_v#{version}.json")
+    FileUtils.mkdir_p(File.join(proof_root, "changes"))
+    write_certificate(file: "changes/#{id}.json", equal: false, before:, rulebook: id, regions: ["state: NY => accept becomes refer"], **changes)
+    id
   end
 
   # Enough clean requests for the bound, counted for this test's own rulebook.

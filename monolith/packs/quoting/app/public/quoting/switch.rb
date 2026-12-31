@@ -15,7 +15,7 @@ module Quoting
         carrier = known(carrier)
         Access::Tenancy.within(tenant_id) do
           row = SwitchRow.find_by(carrier:)
-          rulebook = row&.rulebook || Rulebook.current_id
+          rulebook = row&.rulebook || Rulebook.legacy_id
           tally = ShadowTally.read(carrier:, rulebook:)
           bound = upper(tally)
           Status.new(carrier:, state: row&.state || "legacy", version: row&.version || 0, rulebook:, **tally, bound:, bound_holds: bound <= LIMIT)
@@ -25,21 +25,43 @@ module Quoting
       # `from` is the state the operator saw. Two people who press at once move one step, not two.
       def forward!(operator, carrier, from:)
         carrier = known(carrier)
-        claimed = Certificate.read
-        running = running_evaluator(claimed.rulebook)
+        running = running_evaluator(Certificate.of_the_move.rulebook)
         Access::Tenancy.within(operator.tenant_id) do
           row = hold(carrier, from)
           to = STATES[STATES.index(row.state) + 1] || refuse!(:at_the_end, "The service already answers.")
-          certificate = Certificate.read
+          certificate = Certificate.of_the_move
           problems = certificate.problems(running:)
-          refuse!(:proof_missing, "No proof for what is running: #{problems.join(", ")}.") if problems.any?
+          problems << :not_equal unless certificate.equal?
+          problems << :not_the_old_rules unless certificate.rulebook == Rulebook.legacy_id
+          check_proof!(problems)
           check_bound!(carrier, certificate.rulebook) unless row.state == "legacy"
 
           move(operator, row, to, rulebook: certificate.rulebook, evaluator_source: certificate.evaluator_source)
         end
       end
 
-      # Asks for no proof and no service. Everything that has no quote yet is decided again by the legacy code.
+      # From one version of the rules to another, once the service answers. `from` is the rulebook the operator saw. Answers
+      # may change here, but only for the applicants on a list that a person has approved.
+      def change_rulebook!(operator, carrier, from:, to:)
+        carrier = known(carrier)
+        running = running_evaluator(Certificate.of_change(to).rulebook)
+        Access::Tenancy.within(operator.tenant_id) do
+          row = hold(carrier, "service")
+          refuse!(:moved_meanwhile, "The rulebook is #{row.rulebook}.") unless row.rulebook == from
+
+          certificate = Certificate.of_change(to)
+          problems = certificate.problems(running:)
+          problems << :another_change unless certificate.before == from && certificate.rulebook == to
+          check_proof!(problems)
+          approved_by = RuleChanges.approved_by(certificate.changes_digest)
+          refuse!(:changes_not_approved, "Nobody has approved whose answers change.") unless certificate.equal? || approved_by
+
+          move(operator, row, "service", approved_by:, rulebook: to, evaluator_source: certificate.evaluator_source)
+        end
+      end
+
+      # Asks for no proof and no service. Everything that has no quote yet is decided again by the legacy code. The
+      # steps below `service` compare with that code, so they know its rulebook only.
       def back!(operator, carrier, from:)
         carrier = known(carrier)
         Access::Tenancy.within(operator.tenant_id) do
@@ -48,7 +70,7 @@ module Quoting
 
           DecisionRow.current.where(carrier:, quoted_at: nil).update_all(superseded_at: Time.current, superseded_by: "step_back")
           Access::Outbox.add("switch.stepped_back", carrier:)
-          move(operator, row, STATES[STATES.index(row.state) - 1])
+          move(operator, row, STATES[STATES.index(row.state) - 1], rulebook: Rulebook.legacy_id)
         end
       end
 
@@ -61,10 +83,14 @@ module Quoting
         row
       end
 
-      def move(operator, row, to, **pinned)
+      def check_proof!(problems)
+        refuse!(:proof_missing, "No proof for what is running: #{problems.join(", ")}.") if problems.any?
+      end
+
+      def move(operator, row, to, approved_by: nil, **pinned)
         before = row.state
         row.update!(state: to, version: row.version + 1, **pinned)
-        Access::Audit.append(operator, "switch.moved", subject: "switch/#{row.carrier}", from: before, to:, rulebook: row.rulebook)
+        Access::Audit.append(operator, "switch.moved", subject: "switch/#{row.carrier}", from: before, to:, rulebook: row.rulebook, approved_by:)
         status(operator.tenant_id, row.carrier)
       end
 

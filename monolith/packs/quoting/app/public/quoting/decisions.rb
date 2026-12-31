@@ -45,7 +45,7 @@ module Quoting
       # An application that was decided again after a step back is decided by the legacy code, whatever the switch says.
       def plan(carrier, row, stepped_back)
         state = row && !stepped_back ? row.state : "legacy"
-        Plan.new(carrier:, state:, switch_version: row&.version, rulebook: row&.rulebook || Rulebook.current_id, evaluator_source: row&.evaluator_source)
+        Plan.new(carrier:, state:, switch_version: row&.version, rulebook: row&.rulebook || Rulebook.legacy_id, evaluator_source: row&.evaluator_source)
       end
 
       def answer_all(application, plans, today)
@@ -61,14 +61,16 @@ module Quoting
       end
 
       # In the canary the legacy answer wins a disagreement: it is the one that was promised. In `service` the service
-      # answers, and the legacy code stands in only when the service does not.
+      # answers, and the legacy code stands in only when the service does not. Its answer is stored with its own rulebook,
+      # because the carrier may be at a later one. Such a later one is not compared: it is meant to differ.
       def result(plan, legacy, compared, asks)
-        answer = plan.state == "service" && compared&.service ? compared.service : legacy
+        answer = plan.state == "service" && compared&.service
+        compared = nil unless plan.rulebook == Rulebook.legacy_id
         comparison = if compared then "done"
         elsif plan.state == "shadow" || (plan.state == "canary" && !asks) then "waiting"
         else "none"
         end
-        Result.new(answer:, rulebook: plan.rulebook, comparison:, compared:)
+        Result.new(answer: answer || legacy, rulebook: answer ? plan.rulebook : Rulebook.legacy_id, comparison:, compared:)
       end
 
       def canary?(application_id) = Digest::SHA256.hexdigest(application_id.to_s).to_i(16) % 100 < CANARY_PERCENT

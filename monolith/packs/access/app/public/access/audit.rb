@@ -47,7 +47,8 @@ module Access
       end
 
       def entries(action: nil)
-        AuditEntry.order(:seq).pluck(:payload).map { |text| JSON.parse(text) }.select { |entry| action.nil? || entry["action"] == action }
+        entries = action ? AuditEntry.where("payload::jsonb ->> 'action' = ?", action) : AuditEntry
+        entries.order(:seq).pluck(:payload).map { |text| JSON.parse(text) }
       end
 
       private

@@ -5,27 +5,37 @@ module Quoting
   class Certificate
     HASHES = %i[prover schema legacy_source evaluator_source rulebook].freeze
 
-    def self.read = new(Rails.configuration.x.proof)
+    class << self
+      # The legacy code against the service.
+      def of_the_move = new(Rails.configuration.x.proof[:certificate])
 
-    def initialize(config)
-      @config = config
-      @claims = JSON.parse(File.read(at(config[:certificate])), symbolize_names: true)
-      @claims = {} unless @claims.is_a?(Hash)
+      # One rulebook against the next. `before` names the one it was compared with.
+      def of_change(rulebook) = rulebook.to_s.match?(/\A\h{64}\z/) ? new(File.join(Rails.configuration.x.proof[:changes], "#{rulebook}.json")) : new(nil)
+    end
+
+    def initialize(path)
+      @config = Rails.configuration.x.proof
+      claims = path && JSON.parse(File.read(at(path)), symbolize_names: true)
+      @claims = claims.is_a?(Hash) ? claims : {}
     rescue SystemCallError, JSON::ParserError
       @claims = {}
     end
 
-    def rulebook = @claims[:rulebook]
-    def evaluator_source = @claims[:evaluator_source]
+    %i[rulebook evaluator_source before regions].each { |name| define_method(name) { @claims[name] } }
+    def missing? = @claims.empty?
+    def equal? = @claims[:equal] == true
 
-    # => what is wrong, [] when the proof holds. `running` is the hash the service gives for its own evaluator.
+    # Names this change and no other: from where, to where, and for whom it changes something.
+    def changes_digest = Digest::SHA256.hexdigest(JSON.generate([before, rulebook, regions]))
+
+    # => what is wrong, [] when every byte is the one that was proved. `running` is the hash the service gives for its
+    # own evaluator. Whether equal or not is a question of its own.
     def problems(running:)
-      return [:certificate_missing] if @claims.empty?
+      return [:certificate_missing] if missing?
 
-      problems = @claims[:equal] == true ? [] : [:not_equal]
-      found = { prover: hash_of(:prover), schema: hash_of(:schema), legacy_source: hash_of(:legacy_source),
-                evaluator_source: running, rulebook: hash_of(:rulebook) }
-      problems + HASHES.reject { |name| found[name] && found[name] == @claims[name] }.map { |name| :"#{name}_changed" }
+      found = { prover: hash_of(:prover), schema: hash_of(:schema), legacy_source: hash_of(:legacy_source), evaluator_source: running,
+                rulebook: Rulebook.here?(rulebook) ? rulebook : nil }
+      HASHES.reject { |name| found[name] && found[name] == @claims[name] }.map { |name| :"#{name}_changed" }
     end
 
     private

@@ -40,10 +40,13 @@ What a pack shows to the others lies in its `app/public`. Packwerk refuses every
 | `TOKEN_SIGNING_KEY` | an EC key (P-256) in PEM; needed in production, made at start elsewhere |
 | `SECRET_KEY_BASE` | as in every Rails application |
 | `ASSUME_SSL` | `0` for production mode without https, to try things at home |
-| `PROOF_ROOT`, `CERTIFICATE_PATH`, `RULEBOOK_PATH` | where the proof lies, see `config/proof.yml` |
+| `PROOF_ROOT` | where the proof lies, see `config/proof.yml` |
 
 `bin/rails "switch:status[harbor]"`, `"switch:forward[harbor,larkmoor,legacy]"` and `"switch:back[harbor,larkmoor,shadow]"` move the switch. The last word is the state you
 saw: if somebody else moved it meanwhile, nothing happens.
+
+Once the service answers, `"switch:rulebook[harbor,larkmoor,FROM,TO]"` takes a carrier to another version of the rules. The certificate for that change lists whose answers
+change. A signed-in person reads the list at `/rulebooks/TO` and approves it; without that the switch refuses. A step back from there leads to the legacy code's own rules.
 
 ## Limits
 

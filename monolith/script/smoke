@@ -11,10 +11,9 @@ require "net/http"
 require "openssl"
 require "fileutils"
 require "securerandom"
-require_relative "../test/support/stand_ins"
 
 PORT = "7501"
-ROOT = "/tmp/proof"
+APPETITE = "http://127.0.0.1:7510"
 
 def step(text) = puts("smoke: #{text}")
 def fail!(text) = abort("smoke: FAILED: #{text}\n#{Dir["tmp/smoke-*.log"].map { |log| "== #{log}\n#{File.read(log).lines.last(25).join}" }.join}")
@@ -36,33 +35,27 @@ def ask(method, path, headers = {}, body = nil)
   Net::HTTP.start("127.0.0.1", Integer(PORT)) { |http| http.request(request) }
 end
 
-def file(path, text)
-  FileUtils.mkdir_p(File.dirname("#{ROOT}/#{path}"))
-  File.write("#{ROOT}/#{path}", text)
-  Digest::SHA256.hexdigest(text)
-end
+# The copy of the whole repository that script/check made. The proof itself is the prover's work; here it only has the right hashes.
+ROOT = File.expand_path("../..", __dir__)
+def sha(*patterns) = patterns.flat_map { |pattern| Dir["#{ROOT}/#{pattern}"] }.sort.each_with_object(Digest::SHA256.new) { |file, hash| hash << File.binread(file) }.hexdigest
 
-rulebook = file("appetite/rulebooks/v01.json", '{"smoke":true}')
-schema = file("appetite/schema.rb", "# schema")
-legacy = file("monolith/packs/appetite/app/public/appetite/legacy.rb", "# legacy")
-bound = ["/app/prover/lib/underpin/bound.rb", "test/standin/prover/lib/underpin/bound.rb"].find { |path| File.exist?(path) }
-prover = file("prover/lib/underpin/bound.rb", File.read(bound))
-service = StandIns::Service.new(rulebook)
-service.rules = ->(_facts) { { outcome: :refer, field: nil, reason: :surplus_lines } }
-file("reports/certificate.json", JSON.generate(equal: true, prover:, schema:, legacy_source: legacy, evaluator_source: service.evaluator_source, rulebook:))
+pack = "monolith/packs/appetite/app/public/appetite"
+FileUtils.mkdir_p("#{ROOT}/reports")
+File.write("#{ROOT}/reports/certificate.json", JSON.generate(
+  equal: true, prover: sha("prover/lib/**/*.rb"), schema: sha("#{pack}/fields.rb"), legacy_source: sha("#{pack}/*.rb"),
+  evaluator_source: sha("appetite/lib/appetite/evaluator.rb", "appetite/lib/appetite/inputs.rb"), rulebook: sha("appetite/rulebooks/v01.json")
+))
 
-ENV.update("RAILS_ENV" => "production", "ASSUME_SSL" => "0", "SECRET_KEY_BASE" => SecureRandom.hex(64), "PROOF_ROOT" => ROOT, "APPETITE_URL" => service.url,
+ENV.update("RAILS_ENV" => "production", "ASSUME_SSL" => "0", "SECRET_KEY_BASE" => SecureRandom.hex(64), "APPETITE_URL" => APPETITE,
            "TOKEN_SIGNING_KEY" => OpenSSL::PKey::EC.generate("prime256v1").to_pem, "PORT" => PORT)
 
 seeded = IO.popen({ "DATABASE_USER" => "underpin_owner", "DATABASE_PASSWORD" => ENV.fetch("OWNER_PASSWORD") }, ["bin/rails", "db:seed"], &:read)
 harbor = JSON.parse(seeded.lines.find { |line| line.include?('"harbor"') } || fail!("no seeds: #{seeded}"))
-children = { web: ["bin/rails", "server", "-b", "127.0.0.1"], jobs: ["bin/jobs"] }.map { |name, command| spawn(*command, out: "tmp/smoke-#{name}.log", err: %i[child out]) }
-at_exit do
-  children.each { |pid| Process.kill("TERM", pid) }
-  service.stop
-end
+children = { web: ["bin/rails", "server", "-b", "127.0.0.1"], jobs: ["bin/jobs"], appetite: ["puma", "-b", "tcp://127.0.0.1:7510", "-t", "2:4", "#{ROOT}/appetite/config.ru"] }.map { |name, command| spawn(*command, out: "tmp/smoke-#{name}.log", err: %i[child out]) }
+at_exit { children.each { |pid| Process.kill("TERM", pid) } }
 eventually("the server") { ask("Get", "/up").code == "200" rescue false }
-step "Puma and Solid Queue are up"
+eventually("the appetite service") { Net::HTTP.get_response(URI("#{APPETITE}/readyz")).code == "200" rescue false }
+step "Puma, Solid Queue and the real appetite service are up"
 
 cookie = nil
 browser = lambda do |method, path, headers = {}, body = nil|

@@ -34,6 +34,8 @@ Rails.application.routes.draw do
     post "session/token", to: "api_tokens#create"
     get "applications/:id", to: "applications#show", as: :application
     post "applications/:id/quotes", to: "applications#quotes", as: :application_quotes
+    get "rulebooks/:id", to: "rule_changes#show", as: :rule_change
+    post "rulebooks/:id/approval", to: "rule_changes#approve", as: :rule_change_approval
     get "quotes/:id/confirmation", to: "binds#new", as: :quote_confirmation
     post "quotes/:id/bind", to: "binds#create", as: :quote_bind
   end
