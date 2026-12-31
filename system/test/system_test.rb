@@ -56,6 +56,21 @@ class SystemTest < Minitest::Test
     assert_equal [1, 1], [log.all.size, log.failures.size]
   end
 
+  def test_a_failure_is_told_at_once_and_the_times_of_everybody_now_and_then
+    log = Log.new
+    told = Queue.new
+    log.tell(every: 0.3) { |text| told << text }
+    now = Load.now
+    log.add(due: now, kind: :read, seconds: 0.004, failure: nil)
+    log.add(due: now, kind: :bind, seconds: 3.014, failure: "503 busy", path: "POST /api/v2/quotes/7/bind")
+
+    assert_equal "FAILED: bind POST /api/v2/quotes/7/bind: 503 busy, after 3.01 s", told.pop(timeout: 0.1)
+    assert_match(/ 2 requests, 1 failed, half within 4.0 ms.*slowest 3014.0/, told.pop(timeout: 3))
+    assert_match(/ 0 requests, 0 failed/, told.pop(timeout: 3))
+  ensure
+    log.hush
+  end
+
   # Applicants that the rules cannot take would be refused at the door and measure nothing.
   def test_applicants_are_possible_and_of_all_kinds
     applicants = Applicants.new(1)

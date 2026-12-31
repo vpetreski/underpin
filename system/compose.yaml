@@ -30,7 +30,8 @@ services:
   db:
     image: postgres:18.7-trixie
     environment: { POSTGRES_PASSWORD: "${POSTGRES_PASSWORD-}" }
-    command: [-c, max_connections=200]
+    # Whoever waits for a lock longer than deadlock_timeout is named in the log, and whoever holds it.
+    command: [-c, max_connections=200, -c, log_lock_waits=on, -c, deadlock_timeout=200ms]
     volumes: [database:/var/lib/postgresql]
     networks: [inside]
     shm_size: 256m

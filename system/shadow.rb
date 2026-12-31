@@ -17,11 +17,13 @@ puts "#{waiting.size} routes moved to the shadow: the legacy code answers, the s
 rate = Float(ENV.fetch("RATE", "20"))
 load = Load.new
 journeys = Journeys.new(load, seed: Random.new_seed % 1_000_000_000)
+journeys.log.tell { |text| puts "  #{text}" }
 load.start(rate) { |number, due| journeys.begin(number, due) }
 limit = Load.now + 4_741 / rate * 3 + 60
 sleep 10 while (enough = routes.evidence.values.all?(&:holds?)) == false && Load.now < limit && puts(routes.table, "").nil?
 load.finish
 journeys.close
+journeys.log.hush
 evidence = routes.evidence
 puts routes.table, "", enough ? "Enough for every carrier. ./underpin switch takes the next step." : "Not enough yet for every carrier."
 FileUtils.mkdir_p("/tmp/out")

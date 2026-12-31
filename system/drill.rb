@@ -31,6 +31,7 @@ class Drill
     @heads = Hash.new { |all, agency| all[agency] = [] }
     @findings = []
     @started = Load.now
+    @journeys.log.tell { |text| say(text) }
   end
 
   def call
@@ -46,6 +47,8 @@ class Drill
     mend_a_rule
     sleep BESIDE
     finish
+  rescue StandardError => e
+    broken_off(e)
   end
 
   private
@@ -71,7 +74,7 @@ class Drill
 
   def show(step)
     say "#{step.name}: #{(step.to - step.from).round(2)} s"
-    detail(spans(step).map { |span, times| "#{span.to_s.ljust(7)} #{times[:requests].to_s.rjust(5)} requests, #{times[:failed]} failed, half within #{times[:p50_ms]} ms, 95 % within #{times[:p95_ms]}, 99 % within #{times[:p99_ms]}, slowest #{times[:max_ms]}" })
+    detail(spans(step).map { |span, times| "#{span.to_s.ljust(7)} #{Log.words(times)}" })
   end
 
   def spans(step)
@@ -135,7 +138,6 @@ class Drill
   end
 
   def fault(name, breaking, mending)
-    before = @routes.evidence
     from = Load.now
     step(name) do
       host(breaking)
@@ -143,7 +145,7 @@ class Drill
       yield if block_given?
       host(mending)
       @healthy = Load.now
-      { different_answers: difference(before, @routes.evidence), silences: silences(from) }
+      { different_answers: differences(from), silences: silences(from) }
     end
   end
 
@@ -160,7 +162,8 @@ class Drill
              .first.then { |row| { times: row["times"], half_95_99_all_within_ms: row["ms"] } }
   end
 
-  def difference(before, after) = after.to_h { |carrier, seen| [carrier, seen.mismatches - before[carrier].mismatches] }.reject { |_, number| number.zero? }
+  # From the comparisons themselves: the counts follow a moment later.
+  def differences(from) = @database.rows("select carrier, count(*) from comparisons where result = 'different' and created_at >= to_timestamp($1) group by 1", [from]).to_h { |row| row.values_at("carrier", "count") }
 
   # Everything without a quote is decided again by the legacy code. The clock runs from the command to the last of them.
   def step_back
@@ -223,6 +226,7 @@ class Drill
   def finish
     @load.finish
     @journeys.close
+    @journeys.log.hush
     measured = Load.now - @started
     say "no more traffic; the jobs finish what they have"
     @drained = drained?
@@ -244,7 +248,7 @@ class Drill
 
   def waiting
     { events: "select count(*) from outbox_events where published_at is null", prices: "select count(*) from quote_requests where status = 'waiting'",
-      comparisons: "select count(*) from decisions where comparison = 'waiting'", policies: "select count(*) from policies where status = 'bound'" }
+      comparisons: "select count(*) from decisions where comparison = 'waiting'", counts: "select count(*) from comparisons where counted_at is null", policies: "select count(*) from policies where status = 'bound'" }
       .transform_values { |sql| @database.rows(sql).first["count"] }
   end
 
@@ -252,7 +256,6 @@ class Drill
     log = @journeys.log
     counts = @journeys.counts
     whole = ->(*names) { names.all? { |name| found[name][:wrong].empty? } && (blind & names).empty? }
-    failures = log.failures.group_by { |request| [request.kind, request.failure] }.map { |(kind, failure), some| { kind:, failure:, times: some.size, first_at_second: (some.first.due - @started).round } }
     failed = log.failures.size
     results = {
       shadow_bound: { pass: @shadow.values.all?(&:holds?), carriers: @shadow.transform_values(&:facts) },
@@ -264,16 +267,51 @@ class Drill
       audit_chain: { pass: whole.(:audit_chain_is_whole), entries: found[:audit_chain_is_whole][:looked_at] }
     }
     pass = failed.zero? && blind.empty? && @drained && found.values.all? { |one| one[:wrong].empty? } && results.values.all? { |one| one[:pass] }
-    results[:drill] = { pass:, requests: log.all.size, failed:, seconds: seconds.round, new_businesses_a_second: RATE, answers_compared: counts[:answers],
-                        policies: found[:nobody_is_bound_twice][:looked_at], locked_until_answers_came: @unlocked, **Log.summary(log.all).slice(:p50_ms, :p95_ms, :p99_ms, :max_ms) }
-    details = { steps: @steps.map { |one| { name: one.name, at_second: (one.from - @started).round, seconds: (one.to - one.from).round(2), **one.facts, **spans(one) } },
-                kinds: log.all.group_by(&:kind).transform_values { |some| Log.summary(some) }, failures:, counts:, database: found.transform_values { |one| { **one, wrong: one[:wrong].first(20) } },
+    results[:drill] = { pass:, **whole_run(seconds), policies: found[:nobody_is_bound_twice][:looked_at], locked_until_answers_came: @unlocked }
+    details = { **run_in_detail, database: found.transform_values { |one| { **one, wrong: one[:wrong].first(20) } },
                 blind:, drained: @drained, silences_before_the_faults: @silences_before, silences_after_the_faults: silences(@healthy), answers_took: answers_took }
+    save(results, details)
+    close(pass)
+  end
+
+  # A step that was not made ends the drill. What everybody got until then is counted all the same.
+  def broken_off(error)
+    say "BROKEN OFF: #{error.full_message(highlight: false)}"
+    begin
+      @load.finish
+    rescue StandardError => e
+      say e.message
+    end
+    @journeys.log.hush
+    save({ drill: { pass: false, broken_off: error.message, **whole_run(Load.now - @started) } }, run_in_detail)
+    close(false)
+  end
+
+  # Every request of the run, whenever it was sent, also between the steps.
+  def whole_run(seconds)
+    all = Log.summary(@journeys.log.all)
+    { **all.slice(:requests, :failed), seconds: seconds.round, new_businesses_a_second: RATE, answers_compared: @journeys.counts[:answers], **all.slice(:p50_ms, :p95_ms, :p99_ms, :max_ms) }
+  end
+
+  def run_in_detail
+    { steps: @steps.map { |one| { name: one.name, at_second: (one.from - @started).round, seconds: (one.to - one.from).round(2), **one.facts, **spans(one) } },
+      kinds: @journeys.log.all.group_by(&:kind).transform_values { |some| Log.summary(some) }, failures:, counts: @journeys.counts }
+  end
+
+  def failures = @journeys.log.failures.group_by { |request| [request.kind, request.failure] }.map { |(kind, failure), some| { kind:, failure:, times: some.size, first_at_second: (some.first.due - @started).round } }
+
+  def save(results, details)
     FileUtils.mkdir_p("/tmp/out")
     File.write("/tmp/out/results.json", JSON.generate(results))
     File.write("/tmp/out/drill.json", "#{JSON.pretty_generate(details)}\n")
+  end
+
+  def close(pass)
+    log = @journeys.log
+    counts = @journeys.counts
     failures.each { |failure| say "FAILED #{failure[:times]} times: #{failure[:kind]}, #{failure[:failure]}, first at second #{failure[:first_at_second]}" }
-    say "#{log.all.size} requests, #{failed} failed; #{counts[:answers]} answers compared with the rules, #{counts[:answers_changed_on_purpose]} changed by the approved rule"
+    say "the whole run: #{Log.words(Log.summary(log.all)).lstrip}"
+    say "#{counts[:answers]} answers compared with the rules, #{counts[:answers_changed_on_purpose]} changed by the approved rule"
     say(pass ? "the drill passed" : "THE DRILL FAILED")
     exit(pass ? 0 : 1)
   end

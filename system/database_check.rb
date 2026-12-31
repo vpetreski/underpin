@@ -17,6 +17,7 @@ class DatabaseCheck
     decisions_are_right: ["update decisions set outcome = case outcome when 'accept' then 'decline' else 'accept' end, field = null where id = (select max(id) from decisions)"],
     quotes_keep_their_answer: ["update quotes set outcome = 'refer', status = 'referred' where id = (select max(id) from quotes where outcome = 'accept')"],
     nobody_is_bound_twice: ["insert into policies select (p).* from (select p #= hstore(array['id', '-1', 'quote_id', (select max(id)::text from quotes where status = 'bindable')]) p from policies p order by id limit 1) one"],
+    every_comparison_is_counted: ["update shadow_tallies set requests = requests + 1 where id = (select max(id) from shadow_tallies)"],
     no_row_of_another_agency: ["update applications set tenant_id = (select max(id) from tenants) where id = (select min(id) from applications where tenant_id = (select min(id) from tenants))"],
     audit_chain_is_whole: ["update audit_entries set payload = replace(payload, 'quote', 'qu0te') where id = (select max(id) from audit_entries where payload like '%quote%')"]
   }.freeze
@@ -110,6 +111,23 @@ class DatabaseCheck
     counts = [policies.size, bound, entries.size].uniq.size == 1 ? [] : ["#{policies.size} policies, #{bound} bound quotes, #{entries.size} entries in the audit"]
     agents = entries.reject { |entry| entry["act"].nil? && entry["sub"] }.map { |entry| "a policy bound by #{entry["act"] || "nobody"}" }
     result(policies.size, twice + loose + counts + agents)
+  end
+
+  # The counts that move the switch, against the comparisons they were made from. The answers in a row may be fewer, never more: when
+  # a silence is counted late, the row starts again.
+  def every_comparison_is_counted
+    said = rows("select carrier, rulebook, evaluator_source, requests, mismatches, answered_in_a_row from shadow_tallies").to_h { |row| [row.values_at("carrier", "rulebook", "evaluator_source"), row] }
+    made = rows("select carrier, rulebook, evaluator_source, count(*) looked_at, count(*) filter (where result <> 'failed') requests, count(*) filter (where result = 'different') mismatches,
+                        count(*) filter (where id > silence) in_a_row
+                   from (select *, coalesce(max(id) filter (where result = 'failed') over (partition by carrier, rulebook, evaluator_source), 0) silence from comparisons) one group by 1, 2, 3")
+           .to_h { |row| [row.values_at("carrier", "rulebook", "evaluator_source"), row] }
+    wrong = (said.keys | made.keys).filter_map do |key|
+      counted, found = said[key], made[key]
+      next if counted && found && counted.values_at("requests", "mismatches") == found.values_at("requests", "mismatches") && counted["answered_in_a_row"] <= found["in_a_row"]
+
+      "#{key.first}: counted #{counted&.values_at("requests", "mismatches", "answered_in_a_row").inspect}, compared #{found&.values_at("requests", "mismatches", "in_a_row").inspect}"
+    end
+    result(made.values.sum { |row| row["looked_at"] }, wrong)
   end
 
   # Every client writes the name of its agency into the business name. A row that points to a row of another agency, a business under

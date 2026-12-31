@@ -7,14 +7,38 @@ require_relative "load"
 
 # Every request that was sent, and what became of it. A failure is anything that a client did not have to expect.
 class Log
-  Request = Data.define(:due, :kind, :seconds, :failure)
+  Request = Data.define(:due, :kind, :seconds, :failure, :path) do
+    def initialize(path: nil, **) = super
+  end
 
   def initialize
     @requests = []
     @lock = Mutex.new
   end
 
-  def add(...) = @lock.synchronize { @requests << Request.new(...) }
+  def add(...)
+    request = Request.new(...)
+    @lock.synchronize { @requests << request }
+    @say&.call("FAILED: #{request.kind} #{request.path}: #{request.failure}, after #{request.seconds.round(2)} s") if request.failure
+  end
+
+  # Tells of each failure at once, and once a minute how long everything took that ended since the last time, so that nothing
+  # hides between the steps of a run.
+  def tell(every: 60, &say)
+    @say = say
+    @minutes = Thread.new do
+      told = 0
+      loop do
+        sleep every
+        ended = all.drop(told)
+        told += ended.size
+        say.call("since the last such line: #{Log.words(Log.summary(ended))}")
+      end
+    end
+  end
+
+  def hush = @minutes&.kill
+
   def all = @lock.synchronize { @requests.dup }
   def failures = all.select(&:failure)
 
@@ -25,6 +49,10 @@ class Log
     times = requests.map(&:seconds).sort
     { requests: requests.size, failed: requests.count(&:failure), p50_ms: percentile(times, 50), p95_ms: percentile(times, 95),
       p99_ms: percentile(times, 99), max_ms: percentile(times, 100) }
+  end
+
+  def self.words(times)
+    "#{times[:requests].to_s.rjust(5)} requests, #{times[:failed]} failed, half within #{times[:p50_ms]} ms, 95 % within #{times[:p95_ms]}, 99 % within #{times[:p99_ms]}, slowest #{times[:max_ms]}"
   end
 
   # The smallest time that at least so many percent did not exceed.
@@ -57,7 +85,7 @@ class Client
     end
     seconds = Load.now - due
     failure ||= yield(answer) if block_given?
-    @log.add(due:, kind:, seconds:, failure:)
+    @log.add(due:, kind:, seconds:, failure:, path: "#{method.upcase} #{path}")
     answer
   end
 
