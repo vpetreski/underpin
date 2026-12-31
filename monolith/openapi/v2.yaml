@@ -332,7 +332,7 @@ components:
       name: Idempotency-Key
       in: header
       required: true
-      description: The same key gets the same answer. The work is done once.
+      description: The same key gets the same answer for at least 30 days. The work is done once.
       schema: { type: string, minLength: 8, maxLength: 100 }
   schemas:
     NewApplication:

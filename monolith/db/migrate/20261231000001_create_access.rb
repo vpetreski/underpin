@@ -22,7 +22,7 @@ class CreateAccess < ActiveRecord::Migration[8.1]
       t.index %i[tenant_id email], unique: true
     end
 
-    tenant_table :sessions do |t|
+    tenant_table :sessions, grants: %w[select insert update delete] do |t|
       t.bigint :user_id, null: false
       t.string :token_digest, null: false
       t.datetime :expires_at, null: false
@@ -99,7 +99,7 @@ class CreateAccess < ActiveRecord::Migration[8.1]
     end
     tenant_reference :unsealed_entries, :audit_entries, :entry_id
 
-    tenant_table :outbox_events do |t|
+    tenant_table :outbox_events, grants: %w[select insert update delete] do |t|
       t.string :topic, null: false
       t.jsonb :payload, null: false
       t.datetime :created_at, null: false
@@ -107,7 +107,7 @@ class CreateAccess < ActiveRecord::Migration[8.1]
       t.index %i[tenant_id id], where: "published_at is null", name: "index_outbox_events_waiting"
     end
 
-    tenant_table :idempotency_keys do |t|
+    tenant_table :idempotency_keys, grants: %w[select insert update delete] do |t|
       t.bigint :user_id, null: false
       t.string :key, null: false
       t.string :fingerprint, null: false
