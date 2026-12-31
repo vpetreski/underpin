@@ -109,8 +109,6 @@ back = switch.("back", "harbor", "dunmarrow", "shadow").first
 fail!("the step back: #{back}") unless back&.fetch("state") == "legacy"
 step "the shadow compared #{seen["requests"]} requests, then one step back"
 
-# A stopped process still takes connections and never answers. With 400 comparisons to make, all workers of the comparison
-# wait for it, half a second each time.
 database = PG.connect(host: ENV.fetch("DATABASE_HOST"), dbname: "underpin", user: "underpin_owner", password: ENV.fetch("OWNER_PASSWORD"))
 in_harbor = lambda do |sql|
   database.transaction do
@@ -118,6 +116,15 @@ in_harbor = lambda do |sql|
     database.exec(sql)
   end
 end
+
+unsealed = -> { in_harbor.("select count(*) from audit_entries e where not exists (select from audit_seals where entry_id = e.id)")[0]["count"].to_i }
+eventually("a seal on every entry of the audit", 10) { unsealed.call.zero? }
+sealed = in_harbor.("select count(*) from audit_seals")[0]["count"].to_i
+fail!("the audit is empty") unless sealed.positive?
+step "the audit is in its chain, #{sealed} entries"
+
+# A stopped process still takes connections and never answers. With 400 comparisons to make, all workers of the comparison
+# wait for it, half a second each time.
 Process.kill("STOP", children[:appetite])
 in_harbor.("insert into decisions (tenant_id, application_id, application_version, carrier, outcome, reason, rulebook, applicant, effective_on, superseded_at, comparison, created_at)
             select tenant_id, application_id, application_version, carrier, outcome, reason, rulebook, applicant, effective_on, now(), 'waiting', now()

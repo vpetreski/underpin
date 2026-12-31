@@ -2,6 +2,9 @@ shared: &shared
   relay_outbox:
     class: Access::RelayJob
     schedule: every 2 seconds
+  seal_audit:
+    class: Access::SealJob
+    schedule: every second
   compare_shadow_answers:
     class: Quoting::CompareJob
     schedule: every 2 seconds

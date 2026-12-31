@@ -146,7 +146,7 @@ module World
     found
   end
 
-  def audit(action, agency: "harbor") = rows(agency, "select payload from audit_entries order by seq").map { |row| JSON.parse(row["payload"]) }.select { |entry| entry["action"] == action }
+  def audit(action, agency: "harbor") = rows(agency, "select payload from audit_entries order by id").map { |row| JSON.parse(row["payload"]) }.select { |entry| entry["action"] == action }
   def policies(agency = "harbor") = rows(agency, "select id from policies").to_a
 
   def rows(agency, sql)

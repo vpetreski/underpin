@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 ENV["RAILS_ENV"] = "test"
+# For the test in which 50 transactions are open at once.
+ENV["DATABASE_POOL"] ||= "60"
 require_relative "../config/environment"
 require "rails/test_help"
 Dir[File.join(__dir__, "support/*.rb")].each { |file| require file }

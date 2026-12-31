@@ -102,6 +102,14 @@ the service. The check and the step are one transaction. `spec/` holds the model
 - **A decision is never turned away because of the switch.** If the switch moved during each of three tries, the old method decides while the switch is held.
 - **In the canary** one application in ten asks the service. Where both agree, the service's answer and reason count; where they do not, the old method's. In `service` the old method stands in when the service does not answer.
 
+## Audit
+
+- An entry is written in the transaction it tells about, without a lock and without a number: `audit_entries (id, payload)`. The payload is JSON with `at`, `action`, `sub`, `act`, `session`, `subject` and `data`.
+- A job seals about every second, one at a time for each tenant: `audit_seals (seq, entry_id, previous, digest)`. `seq` counts from 1 without a gap. `digest` is the SHA-256 of `previous`, a line feed and the payload; the first `previous` is 64 zeros.
+- The order of the chain is the order of sealing. An entry whose transaction took long stands after entries with a higher id.
+- An entry without a seal is new. `unsealed_entries` is only the job's list of work; a check compares the two tables themselves.
+- The application may add to both tables, and neither change nor delete.
+
 ## Settings
 
 | Process | Needs |

@@ -72,17 +72,32 @@ class CreateAccess < ActiveRecord::Migration[8.1]
 
     # Append only: the application may neither change nor delete an entry.
     tenant_table :audit_entries, grants: %w[select insert] do |t|
-      t.bigint :seq, null: false
       t.text :payload, null: false
-      t.string :previous, null: false
-      t.string :digest, null: false
       # To find an approval among everything else. The database works it out from the text that was hashed; nobody writes it.
       # A column, because behind the wall PostgreSQL looks up only a plain comparison in an index. An expression on the text
       # would be worked out for every entry of the agency.
       t.virtual :action, type: :text, as: "payload::jsonb ->> 'action'", stored: true
-      t.index %i[tenant_id seq], unique: true
-      t.index %i[tenant_id action seq]
+      t.index %i[tenant_id action id]
     end
+
+    # The place of each entry in the chain, given afterwards by one job. Append only as well.
+    tenant_table :audit_seals, grants: %w[select insert] do |t|
+      t.bigint :seq, null: false
+      t.bigint :entry_id, null: false
+      t.string :previous, null: false
+      t.string :digest, null: false
+      t.index %i[tenant_id seq], unique: true
+      t.index %i[tenant_id entry_id], unique: true
+    end
+    tenant_reference :audit_seals, :audit_entries, :entry_id
+
+    # What the job still has to seal, so that it need not go through the whole audit every second. Only a list of work: the
+    # check of the audit does not believe it.
+    tenant_table :unsealed_entries, grants: %w[select insert delete] do |t|
+      t.bigint :entry_id, null: false
+      t.index %i[tenant_id entry_id], unique: true
+    end
+    tenant_reference :unsealed_entries, :audit_entries, :entry_id
 
     tenant_table :outbox_events do |t|
       t.string :topic, null: false

@@ -56,8 +56,18 @@ BREAKS = {
   "roles: a refused move leaves no trace" => ["#{QUOTING}/public/quoting/switch.rb", /Access::Audit\.refused.*$/, "", "test/quoting/switch_test.rb"],
   "roles: a refused approval leaves no trace" => ["#{QUOTING}/public/quoting/rule_changes.rb", /Access::Audit\.refused.*$/, "", "test/quoting/rule_changes_test.rb"],
   "rules: the summary is not signed" => ["#{QUOTING}/services/quoting/certificate.rb", "[before, rulebook, summary, regions]", "[before, rulebook, regions]", "test/quoting/rule_changes_test.rb"],
-  "audit: writers are not in line" => ["#{ACCESS}/audit.rb", "pg_advisory_xact_lock(hashtextextended('audit:' || $1, 0))::text", "$1::text", "test/access/audit_test.rb"],
-  "audit: the chain is not checked" => ["#{ACCESS}/audit.rb", "return Report.new(false, seq + 1, seq, head) unless linked", "", "test/access/audit_test.rb"],
+  "audit: writers stand in one line" => ["#{ACCESS}/audit.rb", "entry = AuditEntry.create!(payload:)", 'Record.lease_connection.exec_query("select pg_advisory_xact_lock(#{actor.tenant_id})::text"); entry = AuditEntry.create!(payload:)', "test/access/audit_test.rb"],
+  "audit: a late commit is left out" => ["#{ACCESS}/audit.rb", "UnsealedEntry.order(:entry_id)", 'UnsealedEntry.where("entry_id > ?", AuditSeal.maximum(:entry_id) || 0).order(:entry_id)', "test/access/audit_test.rb"],
+  "audit: two sealers at once" => ["#{ACCESS}/audit.rb", "next 0 unless only_sealer?(tenant_id)", "", "test/access/audit_test.rb"],
+  "audit: the second sealer waits" => ["#{ACCESS}/audit.rb", "pg_try_advisory_xact_lock(hashtextextended('seal:' || $1, 0))", "pg_advisory_xact_lock(hashtextextended('seal:' || $1, 0)) is not null", "test/access/audit_test.rb"],
+  "audit: an entry on the list twice stops the sealer" => ["#{ACCESS}/audit.rb", "AuditEntry.where(id: listed).where.missing(:seal)", "AuditEntry.where(id: listed)", "test/access/audit_test.rb"],
+  "audit: a sealer that stopped is not seen" => ["#{ACCESS}/audit.rb", "seq, head, *unsealed)", "seq, head, 0, nil)", "test/access/audit_test.rb"],
+  "audit: the list of work is believed" => ["#{ACCESS}/audit.rb", "AuditEntry.where.missing(:seal).pick", "AuditEntry.where(id: UnsealedEntry.select(:entry_id)).pick", "test/access/audit_test.rb"],
+  "audit: a gap in the numbers is not seen" => ["#{ACCESS}/audit.rb", "place == seq + 1 && ", "", "test/access/audit_test.rb"],
+  "audit: a seal that names another one before it" => ["#{ACCESS}/audit.rb", "previous == head && ", "", "test/access/audit_test.rb"],
+  "audit: what an entry says is not checked" => ["#{ACCESS}/audit.rb", " && digest == digest(head, payload)", "", "test/access/audit_test.rb"],
+  "audit: a head that was noted is not looked for" => ["#{ACCESS}/audit.rb", "broken_at ||= expected[:seq] unless met", "", "test/access/audit_test.rb"],
+  "audit: the chain is not checked" => ["#{ACCESS}/audit.rb", "break broken_at = seq + 1 unless linked", "", "test/access/audit_test.rb"],
   "outbox: an event is handed over again and again" => ["#{ACCESS}/outbox.rb", "update_all(published_at: Time.current)", "to_a", "test/access/outbox_test.rb"],
   "health: a lost database restarts the process" => ["config/routes.rb", '"health#live"', '"health#show"', "test/doors/health_test.rb"],
   "switch: hashes are not compared" => ["#{QUOTING}/services/quoting/certificate.rb", "found[name] && found[name] == @claims[name]", "true", "test/quoting/switch_test.rb"],
@@ -115,6 +125,8 @@ BREAKS = {
 IN_DATABASE = {
   "wall: the owner is not behind it" => ["alter table applications no force row level security", "alter table applications force row level security"],
   "roles: the application gives them" => ["grant update on users to underpin_app", "revoke update on users from underpin_app", "test/access/roles_test.rb"],
+  "audit: the application changes a seal" => ["grant update on audit_seals to underpin_app", "revoke update on audit_seals from underpin_app", "test/access/audit_test.rb"],
+  "audit: the application deletes an entry" => ["grant delete on audit_entries to underpin_app", "revoke delete on audit_entries from underpin_app", "test/access/audit_test.rb"],
   "wall: a table without it" => ["alter table quotes disable row level security", "alter table quotes enable row level security"]
 }.freeze
 

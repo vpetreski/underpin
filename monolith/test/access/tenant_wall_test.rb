@@ -63,7 +63,7 @@ class TenantWallTest < ActiveSupport::TestCase
     walled = tables.reject { |name, *| OPEN.include?(name) }
 
     assert_equal OPEN, (tables - walled).map(&:first).sort
-    assert_equal 16, walled.size
+    assert_equal 18, walled.size
     walled.each do |name, row_security, forced, owner|
       assert row_security && forced, "#{name} has no forced row-level security"
       assert_equal "underpin_owner", owner
