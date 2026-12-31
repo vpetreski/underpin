@@ -56,8 +56,8 @@ A step back asks for nothing. Applications without a price are decided again by 
 
 ## When the service is gone
 
-A call has 0.2 seconds to connect, half a second to answer, 0.7 together, and no retry. After the first failure in a request the other carriers are not asked again. The old method answers, its answer is stored with the rulebook it stands for, and the switch cannot move forward until 1,000 requests in a row were answered in time. The person notices half a second.
-There is no circuit breaker, so a long outage costs that half second for each new application. That is the first thing to add if this were real.
+A call has 0.2 seconds to connect, half a second to answer, 0.7 together, and no retry. After the first failure in a request the other carriers are not asked again. The old method answers, its answer is stored with the rulebook it stands for, and the switch cannot move forward until 1,000 requests in a row were answered in time. A dead service refuses at once, and nobody notices; a slow one costs the person half a second.
+There is no circuit breaker, so a service that hangs for long costs that half second for each new application. That is the first thing to add if this were real.
 
 While the service is gone, a carrier with a repaired rule gets the old, unrepaired answer. That is a choice: the answer from before the repair, instead of none.
 
