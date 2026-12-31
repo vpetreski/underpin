@@ -32,7 +32,14 @@ Then find the cause. Before you go forward again, run the proof.
 
 ## A new version of the service
 
-Its evaluator has another hash. If the old version is gone before the switch has moved, the old method answers everybody. Nobody is hurt, but the service is unused. So keep the old version running, prove the new one, compare it, move, then remove the old one.
+A new evaluator has another hash, and nobody has proved it yet. From the moment it runs, its answers count as no answers and the old method decides, for every carrier. Nobody gets an answer that was not proved. But a carrier with repaired rules gets the unrepaired ones until you are through, so do this on a quiet day:
+
+1. Prove first: `ruby proof/certify.rb` with the new version. Not equal means that it is not released.
+2. Release it, with the new certificates.
+3. Take each carrier back to `legacy`, then forward again. The comparison starts at zero for a new evaluator, so this takes 4,741 clean answers once more.
+4. Bring back the repairs, one `switch:rulebook` after the other. The approvals still count, because the lists are the same. If a list changed, its approval is gone, and that is right.
+
+This is the weakest part of the design. Changes of the evaluator are rare, because the rules are data and not code. If they were not rare, the next thing to build would be a proof of the new evaluator against the old one, and a step that needs only that.
 
 ## What the refusals mean
 

@@ -16,4 +16,4 @@ A step stores the rulebook and the evaluator that were proved next to the state 
 
 ## What it costs
 
-A new version of the evaluator sends its carriers to the old method until it has its own proof and its own comparison. So the version before has to keep running until the switch has moved. That is one more thing to remember on release day, and the [runbook](../runbooks/the-move.md) says it.
+A new version of the evaluator sends its carriers to the old method until it has its own proof and its own comparison. Each carrier goes back to `legacy` and climbs again, and carriers with repaired rules get the unrepaired ones for that time. The [runbook](../runbooks/the-move.md) has the steps. We accept that because the rules are data: a new rule is a new rulebook, not a new evaluator.
