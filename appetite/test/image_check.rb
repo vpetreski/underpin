@@ -14,10 +14,6 @@ class ImageCheck < Minitest::Test
   EMULATED = "underpin-appetite-emulated"
   NAME = "underpin-appetite-check-#{Process.pid}".freeze
   HISTORY = JSON.parse(File.read(File.join(APPETITE, "rulebooks/history.json")))
-  EMULATOR = {
-    "arm64" => ["aws-lambda-rie-arm64", "65ade4687c22c308ff7acac6974d088d8aafaadea59e61985a083bad86f921d2"],
-    "amd64" => ["aws-lambda-rie", "5ccd1df155e92aa3eb055e60fba492afdebf424626a7983b13a39aa5c2b71616"]
-  }.freeze
   FACTS = {
     carrier: "velloway", line: "bop", state: "FL", class_code: "2022-541511", kind: "new_business",
     quoted_on: 2_461_390, effective_on: 2_461_407, revenue: 800_000, payroll: nil, employees: 8, power_units: nil,
@@ -36,12 +32,7 @@ class ImageCheck < Minitest::Test
   def self.images
     @images ||= begin
       docker("build", "--quiet", "--tag", IMAGE, APPETITE)
-      file, sha = EMULATOR.fetch(docker("image", "inspect", "--format", "{{.Architecture}}", IMAGE))
-      url = "https://github.com/aws/aws-lambda-runtime-interface-emulator/releases/download/v1.38/#{file}"
-      docker("build", "--quiet", "--tag", EMULATED, "-", input: <<~DOCKERFILE)
-        FROM #{IMAGE}
-        ADD --checksum=sha256:#{sha} --chmod=755 #{url} /emulator
-      DOCKERFILE
+      docker("build", "--quiet", "--tag", EMULATED, "--build-arg", "APPETITE=#{IMAGE}", "-", input: File.read(File.join(APPETITE, "test/emulator.Dockerfile")))
     end
   end
 
