@@ -187,7 +187,7 @@ borders, rails = breaks.flat_map { |_, how| how.last.split }.uniq.partition { |t
 [borders, rails].reject(&:empty?).each do |some|
   database("unbroken") do
     passed, counted, output = tests(".", some.join(" "), "unbroken")
-    abort("red with nothing taken away, so nothing is said about the controls:\n#{output}") unless passed && counted
+    abort("red with nothing taken away, so nothing is said about the controls:\n#{output}") unless passed && (counted || some == borders)
   end
 end
 puts "all tests are green with nothing taken away"

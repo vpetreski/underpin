@@ -65,6 +65,7 @@ jobs:
             WITHOUT=
           cache-from: type=gha,scope=monolith-test
           cache-to: type=gha,scope=monolith-test,mode=max
+          provenance: false # Docker cannot load an image together with it
       - if: matrix.suite == 'appetite'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -72,6 +73,7 @@ jobs:
           target: test
           cache-from: type=gha,scope=appetite-test
           cache-to: type=gha,scope=appetite-test,mode=max
+          provenance: false
       - run: ./underpin test ${{ matrix.suite }}
 
   # The certificates in reports/ are made again from the code of this change and have to say the same.

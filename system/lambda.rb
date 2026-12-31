@@ -26,7 +26,9 @@ tries = 0
 begin
   unknown = invoke("0" * 64)
 rescue SystemCallError, IOError
-  (tries += 1) < 80 ? (sleep(0.25) || retry) : abort("the emulator does not answer: #{File.read("/tmp/emulator.log")}")
+  abort("the emulator does not answer: #{File.read("/tmp/emulator.log")}") if (tries += 1) == 80
+  sleep 0.25
+  retry
 end
 
 facts = Appetite::Inputs.parse(JSON.parse(JSON.generate(FACTS)), class_codes: ["2022-541511"])
