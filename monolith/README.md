@@ -68,7 +68,8 @@ change. `ruby proof/certify.rb` writes it. A person with the role `rules_approve
 
 - The bound holds with 95% confidence if requests are independent and the rate is constant. It is about the requests that the service
   answered; those it did not answer are counted apart (`answered_in_a_row`), and they may not be like the others.
-- The 1,000 answers in a row are in the order in which they were counted, not in which they were asked. After a
+- The 1,000 answers in a row are in the order in which their comparisons were written, not in which they were asked. A silence that is
+  counted late starts the row again, so the count can be too low for a while, never too high. After a
   silence the carriers that come after it in the same application are not asked. In `canary` a job asks for them later, so their counts notice
   as well. In `service` nobody asks for them again: the old method's answer stays, and their counts notice nothing. A step forward still needs a
   service that answers at that moment.

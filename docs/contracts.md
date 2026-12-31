@@ -88,6 +88,7 @@ the service. The check and the step are one transaction. `spec/` holds the model
   `another_evaluator`. A route gets a new evaluator by going back to `legacy` and climbing again: only there is it pinned anew, and only then do its answers count.
 - **Who may.** Only a person with the role `operator`, signed in at that moment, moves the switch, in either direction. Only a person with the role `rules_approver` approves a changed list. Whoever moves the switch to a changed
   rulebook is not the one approver of its list: it takes two people. An agent has no role. A refusal is in the audit.
+- **A step forward asks the service which evaluator it runs**, up to three times. Without an answer it is `service_silent`, not a wrong proof. A step back asks nothing.
 - **What is stored** with an application is the answer and the rulebook id, not the route. An answer of the old method is stored with the id of v01.
 - **After a step back**, everything that is still open is decided again by the old method: the current version of an application without a quote, that is not bound and whose policy can still start. An answer of the service that was still on its way is thrown away.* Issued quotes keep their answer.
 - **A changed `effective_on`** always means a new decision. A quote that was given for the old date is withdrawn.*
@@ -95,6 +96,8 @@ the service. The check and the step are one transaction. `spec/` holds the model
   - *Are its answers right?* The bound above, over the requests that the service answered, is at most 0.1%. A different answer counts for ever; nobody can set this count back, or the bound would be worth nothing. Else `bound_too_high`.
   - *Does it answer?* It answered the last 1,000 requests in time. A timeout, an error or an answer from another evaluator or for another rulebook sets this count to 0. Else `too_silent`. When the service is silent the old method
     answers, so a silence changes nobody's answer and is no reason to lock the switch for good.
+  - *Who counts?* No request does: it writes its own row in `comparisons`, so none waits for another. A job counts these rows every two seconds, in their order, and `switch:status` shows what is counted. A step forward first
+    counts what is left, for all agencies. A row whose transaction ends late is counted when it is there.
   - The limit: a request without an answer is missing from the bound, and such requests may not be like the others.
 - **A decision is never turned away because of the switch.** If the switch moved during each of three tries, the old method decides while the switch is held.
 - **In the canary** one application in ten asks the service. Where both agree, the service's answer and reason count; where they do not, the old method's. In `service` the old method stands in when the service does not answer.

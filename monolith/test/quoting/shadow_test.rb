@@ -44,24 +44,6 @@ class ShadowTest < ActiveSupport::TestCase
     assert_equal({ requests: 1, mismatches: 1, answered_in_a_row: 1 }, tally)
   end
 
-  test "counts that arrive together are all counted" do
-    key = { carrier: "larkmoor", rulebook:, evaluator_source: "e" * 64 }
-    count = lambda do |results|
-      results.map do |result|
-        Thread.new do
-          10.times { within(@agency) { Quoting::ShadowTally.count!(**key, result:) } }
-        ensure
-          ActiveRecord::Base.connection_handler.clear_active_connections!
-        end
-      end.each(&:join)
-    end
-    count.(%w[equal different failed equal])
-    assert_equal [30, 10], tally.values_at(:requests, :mismatches)
-    within(@agency) { Quoting::ShadowTally.count!(**key, result: "failed") }
-    count.(%w[equal equal equal])
-    assert_equal({ requests: 60, mismatches: 10, answered_in_a_row: 30 }, tally)
-  end
-
   test "another outcome is a mismatch, another reason is only a note" do
     service.rules = StandIns::DECLINE
     decide
@@ -121,7 +103,7 @@ class ShadowTest < ActiveSupport::TestCase
   private
 
   def decide(application = make_application(@agency)) = Quoting::Decisions.ensure(@agency.id, application.id, carriers: ["larkmoor"]).fetch("larkmoor").answer
-  def tally = within(@agency) { Quoting::ShadowTally.read(carrier: "larkmoor", rulebook:, evaluator_source: "e" * 64) }
+  def tally = counted(@agency)
   def comparisons = within(@agency) { Quoting::Comparison.order(:id).to_a }
 
   # Only the agencies of this test: other workers have decisions of their own in the same database.

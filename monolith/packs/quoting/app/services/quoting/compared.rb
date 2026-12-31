@@ -21,10 +21,10 @@ module Quoting
       legacy.same_as?(service) ? "equal" : "different"
     end
 
+    # One row of its own. Counting it is the work of Counting.
     def record(decision_id, carrier, rulebook, evaluator_source)
-      Comparison.create!(decision_id:, rulebook:, result:, failure:, took_ms:, legacy: legacy.to_h, service: service&.to_h,
+      Comparison.create!(decision_id:, carrier:, rulebook:, evaluator_source:, result:, failure:, took_ms:, legacy: legacy.to_h, service: service&.to_h,
                          reason_differs: !failed? && legacy.reason != service.reason)
-      ShadowTally.count!(carrier:, rulebook:, evaluator_source:, result:)
       tenant = Access::Tenancy.current!
       ActiveRecord.after_all_transactions_commit { Events.write("appetite.compared", tenant:, decision: decision_id, carrier:, rulebook:, result:) }
     end

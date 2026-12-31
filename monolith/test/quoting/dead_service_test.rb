@@ -74,6 +74,7 @@ class DeadServiceTest < ActiveSupport::TestCase
     assert_equal 1, service.calls - before
     assert_equal({ "done" => 1, "waiting" => 5 }, within(@agency) { Quoting::DecisionRow.group(:comparison).count })
     Quoting::CompareJob.new.send(:sweep, @agency.id)
+    Quoting::Counting.call
     assert_equal [0], within(@agency) { Quoting::ShadowTally.where(rulebook:).pluck(:answered_in_a_row).uniq }
   end
 
@@ -85,5 +86,5 @@ class DeadServiceTest < ActiveSupport::TestCase
   private
 
   def decide(application = make_application(@agency), carriers = ["larkmoor"]) = Quoting::Decisions.ensure(@agency.id, application.id, carriers:)
-  def tally = within(@agency) { Quoting::ShadowTally.read(carrier: "larkmoor", rulebook:, evaluator_source: "e" * 64) }
+  def tally = counted(@agency)
 end

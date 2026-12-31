@@ -8,6 +8,7 @@ module Quoting
     LIMIT = 0.001
     ANSWERED_IN_A_ROW = 1_000
     ALPHA = 0.05
+    ASKED = 3
 
     Status = Data.define(:carrier, :state, :version, :rulebook, :requests, :mismatches, :bound, :bound_holds, :answered_in_a_row, :answers_in_time)
 
@@ -24,10 +25,12 @@ module Quoting
         end
       end
 
-      # `from` is the state the operator saw. Two people who press at once move one step, not two.
+      # `from` is the state the operator saw. Two people who press at once move one step, not two. What was compared and not
+      # counted yet, for whatever agency, is counted first, so that a difference that is already known stops the step.
       def forward!(operator, carrier, from:)
         carrier = known(carrier)
-        running = running_evaluator(Certificate.of_the_move.rulebook)
+        running, silence = running_evaluator(Certificate.of_the_move.rulebook)
+        Counting.call unless from.to_s == "legacy"
         attempt(operator, carrier) do
           row = hold(carrier, from)
           to = STATES[STATES.index(row.state) + 1] || refuse!(:at_the_end, "The service already answers.")
@@ -35,7 +38,7 @@ module Quoting
           problems = certificate.problems(running:)
           problems << :not_equal unless certificate.equal?
           problems << :not_the_old_rules unless certificate.rulebook == Rulebook.legacy_id
-          check_proof!(problems)
+          check_proof!(problems, running, silence)
           check_traffic!(carrier, certificate) unless row.state == "legacy"
 
           move(operator, row, to, rulebook: certificate.rulebook, evaluator_source: certificate.evaluator_source)
@@ -48,7 +51,7 @@ module Quoting
       # by going back to `legacy` and climbing again, with the proof of the move and with its own traffic.
       def change_rulebook!(operator, carrier, from:, to:)
         carrier = known(carrier)
-        running = running_evaluator(Certificate.of_change(to).rulebook)
+        running, silence = running_evaluator(Certificate.of_change(to).rulebook)
         attempt(operator, carrier) do
           row = hold(carrier, "service")
           refuse!(:moved_meanwhile, "The rulebook is #{row.rulebook}.") unless row.rulebook == from
@@ -56,7 +59,7 @@ module Quoting
           certificate = Certificate.of_change(to)
           problems = certificate.problems(running:)
           problems << :another_change unless certificate.before == from && certificate.rulebook == to
-          check_proof!(problems)
+          check_proof!(problems, running, silence)
           refuse!(:another_evaluator, "The list was made with another evaluator than the one this route was moved to. Go back to legacy and climb again first.") unless row.evaluator_source == certificate.evaluator_source
 
           approvers = RuleChanges.approvers(certificate.changes_digest)
@@ -103,8 +106,11 @@ module Quoting
         row
       end
 
-      def check_proof!(problems)
+      # No answer is not another evaluator, and the operator has to look somewhere else.
+      def check_proof!(problems, running, silence)
+        problems -= [:evaluator_source_changed] if running.nil?
         refuse!(:proof_missing, "No proof for what is running: #{problems.join(", ")}.") if problems.any?
+        refuse!(:service_silent, "The appetite service did not say which evaluator it runs, asked #{ASKED} times: #{silence}.") if running.nil?
       end
 
       def move(operator, row, to, approved_by: nil, **pinned)
@@ -127,15 +133,19 @@ module Quoting
 
       def upper(tally) = Engines.bound.call(**tally.slice(:requests, :mismatches), alpha: ALPHA)
 
-      # The service says itself which evaluator it runs, in a real answer for the proved rulebook.
+      # The service says itself which evaluator it runs, in a real answer for the proved rulebook. An applicant waits half a
+      # second for it; an operator has time to ask again. => the evaluator, or nil and why
       def running_evaluator(rulebook)
         return if rulebook.nil?
 
         day = Date.new(2027, 1, 1)
         facts = Appetite::Facts.derive(carrier: :dunmarrow, line: :gl, state: :CA, class_code: "unknown", kind: :new_business, quoted_on: day, effective_on: day)
-        Engines.service.decide(rulebook:, facts:).last
-      rescue AppetiteClient::Failed
-        nil
+        tries = 0
+        begin
+          Engines.service.decide(rulebook:, facts:).last || [nil, "its answer names none"]
+        rescue AppetiteClient::Failed => e
+          (tries += 1) < ASKED ? retry : [nil, e.message]
+        end
       end
 
       def known(carrier)

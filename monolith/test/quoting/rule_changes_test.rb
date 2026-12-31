@@ -160,5 +160,5 @@ class RuleChangesTest < ActionDispatch::IntegrationTest
 
   def refusals(action) = audit(@agency, "#{action}.refused").map { |entry| entry.dig("data", "code") }
   def decide = Quoting::Decisions.ensure(@agency.id, make_application(@agency).id, carriers: ["larkmoor"]).fetch("larkmoor")
-  def tally = within(@agency) { Quoting::ShadowTally.read(carrier: "larkmoor", rulebook:, evaluator_source: "e" * 64) }
+  def tally = counted(@agency)
 end

@@ -68,11 +68,34 @@ class SwitchTest < ActiveSupport::TestCase
     assert_refused(:proof_missing) { forward("legacy") }
   end
 
-  test "another evaluator is running than the one that was proved, or none" do
+  test "another evaluator is running than the one that was proved" do
     service.evaluator_source = "f" * 64
     assert_match "evaluator_source_changed", assert_refused(:proof_missing) { forward("legacy") }.message
+  end
+
+  test "an operator asks three times, and no answer is not called another evaluator" do
+    calls = service.calls
     service.mode = :breaks
-    assert_refused(:proof_missing) { forward("legacy") }
+    assert_match(/3 times: answered 500/, assert_refused(:service_silent) { forward("legacy") }.message)
+    assert_equal 3, service.calls - calls
+    service.mode = ->(call) { call - calls < 6 ? :breaks : :well }
+    assert_equal "shadow", forward("legacy").state
+    write_proof("prover.rb", "another prover")
+    service.mode = :breaks
+    message = assert_refused(:proof_missing) { forward("shadow") }.message
+    assert_match "prover_changed", message
+    refute_match "evaluator_source_changed", message
+  end
+
+  test "a difference that was written a moment ago, in another agency too, stops the step" do
+    other = make_agency
+    add_evidence(@agency, :larkmoor, requests: 3_500)
+    forward("legacy")
+    assert_equal "canary", forward("shadow").state
+    write_comparison(other, :larkmoor, "different")
+    assert_equal 0, status.mismatches
+    assert_refused(:bound_too_high) { forward("canary") }
+    assert_equal 1, status.mismatches
   end
 
   test "from shadow on the traffic has to agree, at every step" do
@@ -89,7 +112,7 @@ class SwitchTest < ActiveSupport::TestCase
   test "an outage locks the lever until a thousand answers in a row, and not for good" do
     add_evidence(@agency, :larkmoor)
     forward("legacy")
-    377.times { count("failed") }
+    3.times { count("failed") }
     assert_refused(:too_silent) { forward("shadow") }
     set_evidence(answered_in_a_row: 998)
     count("equal")
@@ -115,7 +138,7 @@ class SwitchTest < ActiveSupport::TestCase
   test "evidence for another rulebook or another carrier does not count" do
     forward("legacy")
     add_evidence(@agency, :fennimoor)
-    within(@agency) { Quoting::ShadowTally.create!(carrier: "larkmoor", rulebook: "0" * 64, evaluator_source: "e" * 64, requests: 100_000, answered_in_a_row: 100_000) }
+    within(@agency) { Quoting::ShadowTally.create!(carrier: "larkmoor", rulebook: SecureRandom.hex(32), evaluator_source: "e" * 64, requests: 100_000, answered_in_a_row: 100_000) }
     assert_refused(:bound_too_high) { forward("shadow") }
   end
 
@@ -163,6 +186,11 @@ class SwitchTest < ActiveSupport::TestCase
   def back(from) = Quoting::Switch.back!(@operator, :larkmoor, from:)
   def status = Quoting::Switch.status(@agency.id, :larkmoor)
   def state = status.state
-  def count(result) = within(@agency) { Quoting::ShadowTally.count!(carrier: "larkmoor", rulebook:, evaluator_source: "e" * 64, result:) }
+
+  def count(result)
+    write_comparison(@agency, :larkmoor, result)
+    Quoting::Counting.call
+  end
+
   def set_evidence(counts) = within(@agency) { Quoting::ShadowTally.where(carrier: "larkmoor", rulebook:).update_all(counts) }
 end

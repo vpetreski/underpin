@@ -48,7 +48,9 @@ class CreateQuoting < ActiveRecord::Migration[8.1]
 
     tenant_table :comparisons do |t|
       t.bigint :decision_id, null: false
+      t.string :carrier, null: false
       t.string :rulebook, null: false
+      t.string :evaluator_source, null: false
       t.string :result, null: false
       t.boolean :reason_differs, null: false, default: false
       t.jsonb :legacy, null: false
@@ -56,7 +58,9 @@ class CreateQuoting < ActiveRecord::Migration[8.1]
       t.string :failure
       t.integer :took_ms, null: false
       t.datetime :created_at, null: false
+      t.datetime :counted_at
       t.index %i[tenant_id decision_id]
+      t.index %i[tenant_id id], where: "counted_at is null", name: "index_comparisons_to_count"
       t.check_constraint "result in ('equal', 'different', 'failed')", name: "comparisons_result"
     end
     tenant_reference :comparisons, :decisions, :decision_id
@@ -105,7 +109,8 @@ class CreateQuoting < ActiveRecord::Migration[8.1]
 
     # Counters per carrier, rulebook and evaluator over all tenants, because the bound is about the rules and a small agency
     # would never see enough requests. `requests` are the answered ones and `mismatches` the different answers among them; both only
-    # grow. `answered_in_a_row` is how many were answered since the last one that was not. No tenant, no applicant: nothing here belongs to anybody.
+    # grow. `answered_in_a_row` is how many were answered since `last_silence`, the comparison without an answer that has the
+    # highest number. No tenant, no applicant: nothing here belongs to anybody.
     create_table :shadow_tallies do |t|
       t.string :carrier, null: false
       t.string :rulebook, null: false
@@ -113,6 +118,7 @@ class CreateQuoting < ActiveRecord::Migration[8.1]
       t.bigint :requests, null: false, default: 0
       t.bigint :mismatches, null: false, default: 0
       t.bigint :answered_in_a_row, null: false, default: 0
+      t.bigint :last_silence, null: false, default: 0
       t.index %i[carrier rulebook evaluator_source], unique: true
       t.check_constraint "mismatches between 0 and requests and answered_in_a_row between 0 and requests", name: "shadow_tallies_counts"
     end

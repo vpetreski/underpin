@@ -3,17 +3,22 @@
 module Quoting
   # Two questions, two counts, over all tenants on purpose; see the migration. How many of the answers were different is
   # never set back, by nobody: the bound would be worth nothing. How many answers came since the last silence starts again
-  # with every silence, because then nobody got a wrong answer: the legacy code answered.
+  # with every silence, because then nobody got a wrong answer: the legacy code answered. Only Counting writes here.
   class ShadowTally < Access::Record
     COUNTS = %i[requests mismatches answered_in_a_row].freeze
 
-    # `result`: equal, different or failed
-    def self.count!(carrier:, rulebook:, evaluator_source:, result:)
-      answered = result == "failed" ? 0 : 1
-      upsert({ carrier: carrier.to_s, rulebook:, evaluator_source:, requests: answered, mismatches: result == "different" ? 1 : 0, answered_in_a_row: answered },
-             unique_by: %i[carrier rulebook evaluator_source], record_timestamps: false,
-             on_duplicate: Arel.sql("requests = shadow_tallies.requests + excluded.requests, mismatches = shadow_tallies.mismatches + excluded.mismatches, " \
-                                    "answered_in_a_row = (shadow_tallies.answered_in_a_row + 1) * excluded.answered_in_a_row"))
+    # `results`: the id of each comparison and whether it was equal, different or failed. An answer from before the last
+    # silence is not in the row after it, also when it is counted later.
+    def self.add(key, results)
+      insert(key, unique_by: %i[carrier rulebook evaluator_source], record_timestamps: false)
+      tally = lock.find_by!(key)
+      silent, answered = results.partition { |_, result| result == "failed" }
+      last = silent.map(&:first).max || 0
+      tally.assign_attributes(last_silence: last, answered_in_a_row: 0) if last > tally.last_silence
+      tally.requests += answered.size
+      tally.mismatches += answered.count { |_, result| result == "different" }
+      tally.answered_in_a_row += answered.count { |id, _| id > tally.last_silence }
+      tally.save!
     end
 
     def self.read(carrier:, rulebook:, evaluator_source:)

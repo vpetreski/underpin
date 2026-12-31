@@ -5,6 +5,9 @@ shared: &shared
   compare_shadow_answers:
     class: Quoting::CompareJob
     schedule: every 2 seconds
+  count_comparisons:
+    class: Quoting::CountJob
+    schedule: every 2 seconds
   log_switch_positions:
     class: Quoting::LogPositionsJob
     schedule: every minute

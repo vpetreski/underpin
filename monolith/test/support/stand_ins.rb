@@ -5,7 +5,7 @@ require "puma/server"
 
 # What the monolith does not own, in small: rules, the service over real HTTP, the bound, and a proof on disk.
 module StandIns
-  # A real server on a real port. `mode` decides how it behaves.
+  # A real server on a real port. `mode` decides how it behaves, or a proc that gets the number of the call.
   class Service
     attr_accessor :mode, :rules, :rulebook, :evaluator_source
     attr_reader :calls, :url
@@ -25,6 +25,7 @@ module StandIns
 
     def answer(env)
       @calls += 1
+      mode = @mode.respond_to?(:call) ? @mode.call(@calls) : @mode
       asked = JSON.parse(env["rack.input"].read, symbolize_names: true)
       sleep 1.5 if mode == :hangs
       return [500, {}, ["no"]] if mode == :breaks
@@ -91,6 +92,19 @@ module StandIns
   # Enough clean requests for the bound, counted for this test's own rulebook.
   def add_evidence(agency, carrier, requests: 5_000, mismatches: 0, answered_in_a_row: requests, evaluator_source: "e" * 64)
     within(agency) { Quoting::ShadowTally.create!(carrier: carrier.to_s, rulebook:, evaluator_source:, requests:, mismatches:, answered_in_a_row:) }
+  end
+
+  # What a request leaves when it asked the service: one row. Nothing is counted yet. All rows hang on one decision of this agency.
+  def write_comparison(agency, carrier, result, evaluator_source: "e" * 64)
+    decision = (@compared ||= {})[agency.id] ||= Quoting::Decisions.ensure(agency.id, make_application(agency).id, carriers: ["tarnsey"]).fetch("tarnsey")
+    service = { "equal" => decision.answer, "different" => decision.answer.with(outcome: :decline) }[result]
+    within(agency) { Quoting::Compared.new(legacy: decision.answer, service:, failure: service ? nil : "none", took_ms: 1).record(decision.id, carrier.to_s, rulebook, evaluator_source) }
+  end
+
+  # The counts of this test's own rulebook, with everything that was compared until now.
+  def counted(agency, carrier: "larkmoor", evaluator_source: "e" * 64)
+    Quoting::Counting.call
+    within(agency) { Quoting::ShadowTally.read(carrier:, rulebook:, evaluator_source:) }
   end
 
   # Moves the switch step by step, with a proof and with evidence.
