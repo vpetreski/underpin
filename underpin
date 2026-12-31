@@ -190,7 +190,8 @@ tests() {
   for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
   drop "$UNDERPIN_NAME-prover" "$UNDERPIN_NAME-proof" "$UNDERPIN_NAME-rules"
   [[ $# == 0 ]] || return "$failed" # some suites are not all of them, so nothing is written down
-  mutations=$(sed -nE 's/^([0-9]+) harmful mutations, all caught.*/\1/p' .underpin/logs/test-prover.log)
+  # The tests run in a different order each time, so the dots of others may stand before the number.
+  mutations=$(sed -nE 's/^[.]*([0-9]+) harmful mutations, all caught.*/\1/p' .underpin/logs/test-prover.log)
   caught() { ended_well prover && ended_well proof && [[ -n $mutations ]]; }
   {
     printf '{"tests":{"pass":%s,"suites":{' "$(yes_no [ "$failed" = 0 ])"
@@ -198,6 +199,7 @@ tests() {
     printf '}},"lambda_emulator":{"pass":%s},' "$(yes_no ended_well lambda)"
     printf '"planted_rules_caught":{"pass":%s,"harmful_mutations":%s}}' "$(yes_no caught)" "${mutations:-0}"
   } | record "./underpin test"
+  [[ $failed == 1 || -n $mutations ]] || { say "FAILED  the number of planted mistakes is not in .underpin/logs/test-prover.log"; failed=1; }
   return "$failed"
 }
 
