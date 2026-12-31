@@ -16,25 +16,25 @@ aws:
   secrets:
     web:
       - name: app
-        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:app-BBBBBB
-        env: { PGUSER: username, PGPASSWORD: password }
+        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:app-AAAAAA
+        env: { DATABASE_USER: username, DATABASE_PASSWORD: password }
       - name: rails
-        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:rails-CCCCCC
+        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:rails-AAAAAA
         env: { SECRET_KEY_BASE: secret_key_base }
+      - name: tokens
+        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:tokens-AAAAAA
+        env: { TOKEN_SIGNING_KEY: private_key }
     jobs:
       - name: app
-        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:app-BBBBBB
-        env: { PGUSER: username, PGPASSWORD: password }
+        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:app-AAAAAA
+        env: { DATABASE_USER: username, DATABASE_PASSWORD: password }
       - name: rails
-        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:rails-CCCCCC
+        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:rails-AAAAAA
         env: { SECRET_KEY_BASE: secret_key_base }
     migrate:
-      - name: app
-        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:app-BBBBBB
-        env: { APP_DB_USER: username, APP_DB_PASSWORD: password }
       - name: owner
         arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:owner-AAAAAA
-        env: { PGUSER: username, PGPASSWORD: password }
+        env: { DATABASE_USER: username, DATABASE_PASSWORD: password }
       - name: rails
-        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:rails-CCCCCC
+        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:rails-AAAAAA
         env: { SECRET_KEY_BASE: secret_key_base }

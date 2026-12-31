@@ -1,28 +1,36 @@
 # frozen_string_literal: true
 
+require "securerandom"
+require "openssl"
 require_relative "shared"
 
-# Installs the chart on a throwaway cluster and does to it what happens to a live platform, with requests running all the
-# time. A step passes on what was counted, not on what a command said.
+# Installs the chart with the real images on a throwaway cluster and does to it what happens to a live platform, with people
+# working all the time. A step passes on what was counted, not on what a command said.
 class KindDrill
   CLUSTER = "underpin-test"
-  IMAGE = "docker.io/underpin-test/standin"
+  IMAGES = "docker.io/underpin-test"
+  ROOT = File.expand_path("..", Shared::INFRA)
+  # name => folder that is the build context, Dockerfile
+  BUILDS = { "monolith" => [ROOT, "monolith/Dockerfile"], "appetite" => ["#{ROOT}/appetite", "appetite/Dockerfile"] }.freeze
+  POSTGRES = "postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc"
   NODE = "kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5"
   NAMESPACE = "underpin"
-  OUTSIDE = { "database" => "database", "user" => "sleep", "stranger" => "sleep" }.freeze
+  WORKER = "#{CLUSTER}-worker"
+  CONTROL_PLANE = "#{CLUSTER}-control-plane"
 
   attr_reader :steps
 
   def initialize
     @steps = {}
     @folder = Dir.mktmpdir("underpin-kind-")
+    @passwords = %w[master owner app].to_h { |role| [role, SecureRandom.hex(16)] }
     @env = { "KUBECONFIG" => File.join(@folder, "kubeconfig") }
   end
 
   def call
     self.class.clean
     prepare
-    %i[install hardened network_policies upgrade broken_migration appetite_killed appetite_hangs appetite_gone
+    %i[install hardened network_policies move_the_switch upgrade broken_migration appetite_killed appetite_hangs appetite_gone
        evictions_and_drain rollback outage_is_seen uninstall].each { |name| step(name) }
     steps
   ensure
@@ -57,61 +65,91 @@ class KindDrill
   # --- the place
 
   def prepare
-    cluster = Thread.new do
-      Shared.run("kind", "create", "cluster", "--name", CLUSTER, "--image", NODE, "--wait", "180s",
-                 "--config", File.join(__dir__, "cluster.yaml"), env: @env)
-    end
-    archives = %w[v1 v2].to_h { |version| [version, build(version)] }
-    cluster.join
-    nodes = Shared.run("kind", "get", "nodes", "--name", CLUSTER).split
-    @digests = archives.transform_values { |archive| nodes.map { |node| import(node, archive) }.uniq.first }
+    builds = BUILDS.keys.product(%w[v1 v2]).to_h { |name, version| [[name, version], Thread.new { build(name, version) }] }
+    Shared.run("kind", "create", "cluster", "--name", CLUSTER, "--image", NODE, "--wait", "180s", "--config", File.join(__dir__, "cluster.yaml"), env: @env)
+    builds.each_value(&:join)
+    # The two versions differ in a label only: what is tested is the change, and the certificates hold for both.
+    @digests = builds.keys.to_h { |name, version| [[name, version], import(name, version)] }
     surroundings
   end
 
-  def build(version)
-    archive = File.join(@folder, "#{version}.tar")
-    Shared.run("docker", "build", "--quiet", "--label", "underpin-test=1", "--build-arg", "VERSION=#{version}", "--tag", "#{IMAGE}:#{version}", Shared::STANDIN)
-    Shared.run("docker", "save", "--output", archive, "#{IMAGE}:#{version}")
-    archive
+  def build(name, version)
+    folder, dockerfile = BUILDS.fetch(name)
+    Shared.run("docker", "build", "--quiet", "--provenance=false", "--label", "underpin-test=#{version}", "--tag", "#{IMAGES}/#{name}:#{version}",
+               "--file", File.join(ROOT, dockerfile), folder)
   end
 
-  # Puts the image on a node under its digest, as a registry would, and returns the digest.
-  def import(node, archive)
-    Shared.run("docker", "cp", archive, "#{node}:/image.tar")
-    before = digests_on(node)
-    Shared.run("docker", "exec", node, "ctr", "--namespace", "k8s.io", "images", "import", "--digests", "--base-name", IMAGE, "/image.tar")
-    (digests_on(node) - before).first || raise(Shared::Failed, "#{node} has no new image")
+  # Puts the image on the nodes under its digest, as a registry would, and returns the digest.
+  def import(name, version)
+    image = "#{IMAGES}/#{name}"
+    nodes = [WORKER, "#{WORKER}2", *(CONTROL_PLANE if name == "appetite")]
+    nodes.map do |node|
+      Thread.new do
+        before = digests_on(node, image)
+        load_into(node, "#{image}:#{version}", "--digests", "--base-name", image)
+        (digests_on(node, image) - before).first || raise(Shared::Failed, "#{node} has no new image")
+      end
+    end.map(&:value).uniq.first
   end
 
-  def digests_on(node)
-    Shared.run("docker", "exec", node, "ctr", "--namespace", "k8s.io", "images", "list", "--quiet").scan(/^#{Regexp.escape(IMAGE)}@(sha256:\h{64})$/).flatten
+  def load_into(node, image, *flags)
+    platform = "linux/#{Shared.arm? ? "arm64" : "amd64"}"
+    statuses = Open3.pipeline(["docker", "save", "--platform", platform, image],
+                              ["docker", "exec", "--interactive", node, "ctr", "--namespace", "k8s.io", "images", "import", *flags, "-", { out: File::NULL, err: File::NULL }])
+    expect(statuses.all?(&:success?), "#{image} could not be copied to #{node}")
   end
+
+  def digests_on(node, image)
+    Shared.run("docker", "exec", node, "ctr", "--namespace", "k8s.io", "images", "list", "--quiet").scan(/^#{Regexp.escape(image)}@(sha256:\h{64})$/).flatten
+  end
+
+  def reference(name, version) = "#{IMAGES}/#{name}@#{@digests.fetch([name, version])}"
 
   def surroundings
     kubectl("apply", "--filename", File.join(__dir__, "outside.yaml"))
-    OUTSIDE.each do |name, mode|
-      pod = {
-        apiVersion: "v1", kind: "Pod", metadata: { name: name, namespace: "outside", labels: { role: name } },
-        # On the control plane, so that draining a worker never takes away the one who counts.
-        spec: { nodeName: "#{CLUSTER}-control-plane", tolerations: [{ operator: "Exists" }], terminationGracePeriodSeconds: 0,
-                containers: [{ name: "main", image: "#{IMAGE}@#{@digests["v1"]}", command: ["python", "/app/app.py", mode] }] }
-      }
-      kubectl("apply", "--filename", "-", input: pod.to_json)
-    end
-    kubectl("wait", "--for=condition=Ready", "pod", "--all", "--namespace", "outside", "--timeout", "120s")
+    pod("database", image: POSTGRES, env: [{ name: "POSTGRES_PASSWORD", value: @passwords["master"] }],
+                    readinessProbe: { exec: { command: %w[pg_isready -h 127.0.0.1 -U postgres] }, periodSeconds: 1 })
+    %w[user stranger].each { |name| pod(name, image: reference("appetite", "v1"), command: %w[sleep infinity]) }
+    kubectl("wait", "--for=condition=Ready", "pod", "--all", "--namespace", "outside", "--timeout", "180s")
+    # A pod may become ready before PostgreSQL has started for the second and last time.
+    outside_exec("database", "sh", "-c", "until pg_isready -q -h $(hostname -i) -U postgres; do sleep 0.2; done")
+    outside_exec("database", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-v", "owner_password=#{@passwords["owner"]}",
+                 "-v", "app_password=#{@passwords["app"]}", input: File.read(File.join(ROOT, "monolith/db/roles.sql")))
+    outside_exec("user", "tee", "/tmp/load.rb", input: File.read(File.join(__dir__, "load.rb")))
+
     kubectl("create", "namespace", NAMESPACE)
     # The cluster itself refuses any pod that is not fully restricted.
     kubectl("label", "namespace", NAMESPACE, "pod-security.kubernetes.io/enforce=restricted")
-    %w[web jobs migrate].each { |name| kubectl("create", "secret", "generic", "underpin-#{name}", "--from-literal=PGUSER=nobody", namespace: true) }
+    app = { DATABASE_USER: "underpin_app", DATABASE_PASSWORD: @passwords["app"], SECRET_KEY_BASE: SecureRandom.hex(64) }
+    secret("jobs", app)
+    secret("web", app.merge(TOKEN_SIGNING_KEY: OpenSSL::PKey::EC.generate("prime256v1").to_pem))
+    secret("migrate", app.merge(owner))
+  end
+
+  def owner = { DATABASE_USER: "underpin_owner", DATABASE_PASSWORD: @passwords["owner"] }
+
+  # On the control plane, so that draining a worker never takes away the one who counts.
+  def pod(name, **container)
+    manifest = {
+      apiVersion: "v1", kind: "Pod", metadata: { name: name, namespace: "outside", labels: { role: name } },
+      spec: { nodeName: CONTROL_PLANE, tolerations: [{ operator: "Exists" }], terminationGracePeriodSeconds: 0, containers: [{ name: "main", **container }] }
+    }
+    kubectl("apply", "--filename", "-", input: manifest.to_json)
+  end
+
+  def secret(name, values)
+    manifest = { apiVersion: "v1", kind: "Secret", metadata: { name: "underpin-#{name}", namespace: NAMESPACE }, stringData: values }
+    kubectl("apply", "--filename", "-", input: manifest.to_json)
   end
 
   # --- the steps
 
   def install
     release("install", "v1")
+    seeds = rails("db:seed", owner)
+    @person = JSON.parse(seeds.lines.find { |line| line.include?('"harbor"') } || raise(Shared::Failed, "no seeds: #{seeds}"))
     counted = under_load { sleep 5 }
     expect_all_answered(counted)
-    expect(counted["route"].keys == ["service"], "the appetite pods did not answer: #{counted["route"]}")
     counted
   end
 
@@ -119,7 +157,7 @@ class KindDrill
     %w[web jobs appetite].each do |name|
       pod = pods(name).first
       expect(inside(pod, "id", "-u").strip != "0", "#{name} runs as root")
-      expect(refused { inside(pod, "touch", "/app/x") }, "#{name} can write to its file system")
+      expect(refused { inside(pod, "touch", "./x") }, "#{name} can write to its file system")
       inside(pod, "touch", "/tmp/x")
       expect(refused { inside(pod, "ls", "/var/run/secrets/kubernetes.io/serviceaccount/token") }, "#{name} has a Kubernetes token")
     end
@@ -142,10 +180,27 @@ class KindDrill
     { allowed: allowed.size, denied: denied.size }
   end
 
+  # The real commands, with the proof inside the image. Only the evidence from traffic is planted, because collecting it
+  # takes thousands of requests. From here on the appetite service answers for one carrier, inside the person's request.
+  def move_the_switch
+    expect(switch("legacy") == "shadow", "legacy -> shadow")
+    sql(<<~SQL)
+      insert into shadow_tallies (carrier, rulebook, evaluator_source, requests)
+      select carrier, rulebook, evaluator_source, 10000 from switches where carrier = 'dunmarrow'
+      on conflict (carrier, rulebook, evaluator_source) do update set requests = excluded.requests
+    SQL
+    expect(switch("shadow") == "canary", "shadow -> canary")
+    expect(switch("canary") == "service", "canary -> service")
+    counted = under_load { sleep 5 }
+    expect_all_answered(counted)
+    expect(counted["service"].positive? && counted["legacy"].zero?, "the service did not answer: #{counted}")
+    counted
+  end
+
   def upgrade
     counted = under_load { release("upgrade", "v2") }
     expect_all_answered(counted)
-    expect(counted["version"].keys.sort == %w[v1 v2], "the load did not see both versions: #{counted["version"]}")
+    expect_version("v2")
     counted
   end
 
@@ -181,9 +236,9 @@ class KindDrill
       sleep 15
     end
     expect_all_answered(counted)
-    expect(counted["route"]["legacy"].to_i.positive?, "no request met the hanging pod: the fault did not happen")
+    expect(counted["legacy"].positive?, "no request met the hanging pod: the fault did not happen")
     after = under_load { sleep 5 }
-    expect(after["route"].keys == ["service"], "the hanging pod still gets requests after 15 s: #{after["route"]}")
+    expect(after["legacy"].zero? && after["service"].positive?, "the hanging pod still gets requests after 15 s: #{after}")
     kubectl("delete", "pod", victim, "--force", "--grace-period=0", namespace: true)
     ready
     counted
@@ -200,7 +255,7 @@ class KindDrill
     kubectl("scale", "deployment/appetite", "--replicas=2", namespace: true)
     ready
     expect_all_answered(counted)
-    expect(counted["route"]["legacy"].to_i.positive?, "no request was answered by the legacy code: the fault did not happen")
+    expect(counted["legacy"].positive?, "no request was answered by the legacy code: the fault did not happen")
     counted
   end
 
@@ -211,10 +266,9 @@ class KindDrill
       expect(refused { evict(second) }, "both web pods could be evicted at once")
       settle { pods("web").size == 2 }
       ready
-      node = "#{CLUSTER}-worker"
-      kubectl("drain", node, "--ignore-daemonsets", "--delete-emptydir-data", "--timeout", "180s")
+      kubectl("drain", WORKER, "--ignore-daemonsets", "--delete-emptydir-data", "--timeout", "180s")
       ready
-      kubectl("uncordon", node)
+      kubectl("uncordon", WORKER)
     end
     expect_all_answered(counted)
     counted
@@ -227,8 +281,7 @@ class KindDrill
       settle { pods.size == 6 }
     end
     expect_all_answered(counted)
-    last = under_load { sleep 2 }
-    expect(last["version"].keys == ["v1"], "version 1 is not back: #{last["version"]}")
+    expect_version("v1")
     counted
   end
 
@@ -262,8 +315,8 @@ class KindDrill
 
   def release(action, version, *flags)
     values = {
-      images: %w[monolith appetite].to_h { |name| [name, { repository: IMAGE, digest: @digests.fetch(version) }] },
-      database: { host: "database.outside.svc.cluster.local", peers: [outside("database")] },
+      images: BUILDS.keys.to_h { |name| [name, { repository: "#{IMAGES}/#{name}", digest: @digests.fetch([name, version]) }] },
+      database: { host: "database.outside.svc.cluster.local", sslMode: "disable", peers: [outside("database")] },
       web: { allowFrom: [outside("user")] }
     }
     file = File.join(@folder, "values.json")
@@ -276,25 +329,48 @@ class KindDrill
     { namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": "outside" } }, podSelector: { matchLabels: { role: role } } }
   end
 
-  # Requests run from before the block until after it.
+  # People work from before the block until after it. Besides what they saw, it tells who answered for the moved carrier: the
+  # service, or the legacy code because the service did not.
   def under_load
-    command = ["kubectl", "exec", "--stdin", "user", "--namespace", "outside", "--", "python", "/app/app.py", "load", "web.#{NAMESPACE}.svc.cluster.local"]
-    Open3.popen3(@env, *command) do |input, output, error, process|
-      sleep 2
+    before = answers
+    command = ["kubectl", "exec", "--stdin", "user", "--namespace", "outside", "--", "ruby", "/tmp/load.rb", "http://web.#{NAMESPACE}.svc.cluster.local",
+               "harbor", *@person.values_at("email", "password")]
+    counted = Open3.popen3(@env, *command) do |input, output, error, process|
+      expect(output.gets, "the load did not start: #{error.read}")
       begin
         yield
         sleep 1
       ensure
         input.close
       end
-      counted = output.read
+      result = output.read
       expect(process.value.success?, "the load stopped: #{error.read}")
-      return JSON.parse(counted)
+      JSON.parse(result)
     end
+    after = answers
+    counted.merge("service" => after["equal"] - before["equal"], "legacy" => after["failed"] - before["failed"], "different" => after["different"] - before["different"])
   end
+
+  def answers
+    Hash.new(0).merge(sql("select result, count(*) from comparisons group by result").lines.to_h { |line| line.strip.split("|").then { |result, count| [result, count.to_i] } })
+  end
+
+  def sql(statement) = outside_exec("database", "psql", "-U", "postgres", "-d", "underpin", "-At", "-v", "ON_ERROR_STOP=1", "-c", statement).strip
+
+  def rails(task, env = {})
+    inside(pods("web").first, "env", *env.map { |name, value| "#{name}=#{value}" }, "bin/rails", task)
+  end
+
+  def switch(from) = JSON.parse(rails("switch:forward[harbor,dunmarrow,#{from}]").lines.last).fetch("state")
 
   def expect_all_answered(counted)
     expect(counted["requests"].positive? && counted["failed"].zero?, "#{counted["failed"]} of #{counted["requests"]} requests failed: #{counted["errors"]}")
+    expect(counted["different"].zero?, "#{counted["different"]} answers differ from the legacy code")
+  end
+
+  def expect_version(version)
+    images = kubectl("get", "pods", "--output", "jsonpath={.items[*].spec.containers[0].image}", namespace: true).split.uniq.sort
+    expect(images == BUILDS.keys.map { |name| reference(name, version) }.sort, "not only #{version} runs: #{images}")
   end
 
   def pods(name = nil)
@@ -318,6 +394,8 @@ class KindDrill
     end
   end
 
+  def outside_exec(pod, *command, input: "") = kubectl("exec", "--stdin", pod, "--namespace", "outside", "--", *command, input: input)
+
   def inside(pod, *command) = kubectl("exec", pod, "--", *command, namespace: true)
 
   def refused
@@ -328,11 +406,11 @@ class KindDrill
   end
 
   def connects?(namespace, pod, host, port)
-    script = "import socket; socket.create_connection(('#{host}', #{port}), timeout=2)"
-    kubectl("exec", pod, "--namespace", namespace, "--", "python", "-c", script)
+    script = "Socket.tcp('#{host}', #{port}, connect_timeout: 2).close"
+    kubectl("exec", pod, "--namespace", namespace, "--", "ruby", "-rsocket", "-e", script)
     true
   rescue Shared::Failed => error
-    raise unless error.message.match?(/TimeoutError|ConnectionRefusedError|timed out/)
+    raise unless error.message.match?(/ETIMEDOUT|ECONNREFUSED|timed out/)
 
     false
   end

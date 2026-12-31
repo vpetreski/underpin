@@ -3,7 +3,6 @@
 require "digest"
 require "fileutils"
 require "json"
-require "net/http"
 require "open3"
 require "rbconfig"
 require "tmpdir"
@@ -13,7 +12,6 @@ require "yaml"
 module Shared
   INFRA = File.expand_path("..", __dir__)
   CACHE = File.join(INFRA, ".cache")
-  STANDIN = File.join(INFRA, "test/standin")
 
   Failed = Class.new(StandardError)
 
@@ -23,13 +21,6 @@ module Shared
     "darwin-amd64" => "5507653dc84c6df03802241446486777b421737ea15cf16f5bc59db8b31244fe",
     "linux-arm64" => "4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637",
     "linux-amd64" => "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656"
-  }.freeze
-
-  # The emulator runs inside the container, so it is always Linux.
-  EMULATOR = "https://github.com/aws/aws-lambda-runtime-interface-emulator/releases/download/v1.38"
-  EMULATOR_SHA256 = {
-    "arm64" => "65ade4687c22c308ff7acac6974d088d8aafaadea59e61985a083bad86f921d2",
-    "x86_64" => "5ccd1df155e92aa3eb055e60fba492afdebf424626a7983b13a39aa5c2b71616"
   }.freeze
 
   module_function
@@ -66,12 +57,5 @@ module Shared
       run("tar", "-xzf", archive, "-C", folder, "--strip-components", "1")
       File.join(folder, "helm")
     end
-  end
-
-  def emulator
-    machine = arm? ? "arm64" : "x86_64"
-    path = download("#{EMULATOR}/aws-lambda-rie-#{machine}", EMULATOR_SHA256.fetch(machine))
-    File.chmod(0o755, path)
-    path
   end
 end

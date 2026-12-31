@@ -47,7 +47,6 @@ resource "aws_db_instance" "this" {
   engine         = "postgres"
   engine_version = "18.7"
   instance_class = var.instance_class
-  db_name        = "underpin"
 
   storage_type          = "gp3"
   allocated_storage     = 50
@@ -55,9 +54,8 @@ resource "aws_db_instance" "this" {
   storage_encrypted     = true
   kms_key_id            = var.kms_key_arn
 
-  # The owner of the tables. Only the migration job uses it. Web and jobs connect as a role that owns nothing, so row-level
-  # security binds them.
-  username                      = "underpin_owner"
+  # Makes the roles underpin_owner and underpin_app once and is not used again. RDS invents the password and changes it.
+  username                      = "underpin_master"
   manage_master_user_password   = true
   master_user_secret_kms_key_id = var.kms_key_arn
 
@@ -79,4 +77,4 @@ resource "aws_db_instance" "this" {
 }
 
 output "host" { value = aws_db_instance.this.address }
-output "owner_secret_arn" { value = aws_db_instance.this.master_user_secret[0].secret_arn }
+output "master_secret_arn" { value = aws_db_instance.this.master_user_secret[0].secret_arn }

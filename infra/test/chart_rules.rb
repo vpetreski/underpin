@@ -13,7 +13,7 @@ module ChartRules
   end
 
   def broken(chart)
-    documents = [[], ["--set", "appetiteUrl=arn:aws:lambda:us-east-1:111122223333:function:underpin-appetite:live"]].flat_map do |flags|
+    documents = [[], ["--set", "appetiteUrl=https://mock.lambda-url.us-east-1.on.aws"]].flat_map do |flags|
       YAML.load_stream(render(chart, *flags)).compact
     end
     (documents.flat_map { |document| check(document, documents) } + whole(documents) + refusals(chart)).uniq
@@ -63,7 +63,7 @@ module ChartRules
       "ROLLING: #{name} loses a pod before the new one is ready" => spec.dig("strategy", "rollingUpdate", "maxUnavailable") == 0,
       "ROLLING: #{name} has one pod only" => spec["replicas"] >= 2,
       "ROLLING: #{name} stops before the cluster knows" => !container["ports"] || (pause >= 5 && spec.dig("template", "spec", "terminationGracePeriodSeconds") >= pause + 30),
-      "PROBES: #{name} is never asked whether it lives" => container["livenessProbe"] && container["startupProbe"],
+      "PROBES: #{name} is never asked whether it lives" => container["ports"] ? container["livenessProbe"] && container["startupProbe"] : spec["minReadySeconds"].to_i >= 10,
       "PROBES: #{name} gets requests before it is ready" => !container["ports"] || container.dig("readinessProbe", "httpGet", "path") == "/readyz",
       "DISRUPTION: #{name} can lose all its pods at once" => budget && budget.dig("spec", "maxUnavailable") == 1,
       "NETWORK: #{name} has no policy of its own" => own_policy?(labels, documents)

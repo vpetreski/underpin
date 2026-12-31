@@ -1,5 +1,5 @@
-# Every workload runs as this user. The images must allow it.
-runAsUser: 1000
+# The user inside both images.
+runAsUser: 10001
 
 # By digest only; values.schema.json refuses anything else. `terraform output helm_values` prints these.
 images:
@@ -8,12 +8,11 @@ images:
 
 database:
   host: ""
-  name: underpin
   sslMode: require
   # NetworkPolicy peers that are the database.
   peers: []
 
-# Where the monolith asks for decisions. Empty: the appetite pods. An `arn:aws:lambda:...` alias: the function.
+# Where the monolith asks for decisions. Empty: the appetite pods. An https address opens port 443 to the internet for it.
 appetiteUrl: ""
 
 # Each monolith workload reads its credentials from the Kubernetes secret `underpin-WORKLOAD`. With `aws.secrets` the Secrets
@@ -27,6 +26,8 @@ web:
   replicas: 2
   port: 3000
   command: []
+  # The names people use for the site. Empty: any name.
+  hosts: []
   # NetworkPolicy peers that may open a connection, for example the load balancer. Empty: nobody.
   allowFrom: []
   resources:
@@ -37,9 +38,10 @@ jobs:
   image: monolith
   replicas: 2
   command: [bin/jobs]
+  # It runs four processes: one that watches, one that hands out, one that works, one that keeps the calendar.
   resources:
-    requests: { cpu: 250m, memory: 512Mi }
-    limits: { cpu: "1", memory: 512Mi }
+    requests: { cpu: 250m, memory: 1Gi }
+    limits: { cpu: "1", memory: 1Gi }
 
 appetite:
   image: appetite

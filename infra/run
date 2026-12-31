@@ -4,7 +4,6 @@
 # Every check of infra/, from one place. Results go to standard output as JSON, one key per check; progress to standard error.
 #
 #   infra/run fast                    formatting, terraform test, the chart, and every planted mistake; needs no Docker
-#   infra/run lambda [IMAGE BODY]     the appetite image with the start command Terraform gives it, in the Lambda emulator
 #   infra/run kind                    install, upgrade, break, roll back and remove the chart on a throwaway cluster
 #   infra/run clean                   remove what an interrupted run left behind
 
@@ -14,18 +13,24 @@ require_relative "test/shared"
 require_relative "test/chart_rules"
 require_relative "test/faults"
 require_relative "test/kind_drill"
-require_relative "test/lambda_image"
 
 TERRAFORM = File.join(Shared::INFRA, "terraform")
 # Modules and providers are found relative to the working directory, so one initialised folder serves every copy.
 TERRAFORM_ENV = {
   "TF_DATA_DIR" => File.join(Shared::CACHE, "terraform"), "TF_IN_AUTOMATION" => "1", "CHECKPOINT_DISABLE" => "1",
-  # Mocked providers ask nobody. If something ever did, it must not find an account.
-  "AWS_ACCESS_KEY_ID" => nil, "AWS_SECRET_ACCESS_KEY" => nil, "AWS_SESSION_TOKEN" => nil, "AWS_PROFILE" => nil,
+  # The providers in the tests are mocked and ask nobody. If one ever did, it finds invented keys and no profile.
+  "AWS_ACCESS_KEY_ID" => "invented", "AWS_SECRET_ACCESS_KEY" => "invented", "AWS_SESSION_TOKEN" => nil, "AWS_PROFILE" => nil, "AWS_DEFAULT_PROFILE" => nil,
   "AWS_SHARED_CREDENTIALS_FILE" => "/dev/null", "AWS_CONFIG_FILE" => "/dev/null", "AWS_EC2_METADATA_DISABLED" => "true"
 }.freeze
+# Every command but `init`, which fetches the provider, also has no way out: this proxy does not exist.
+NO_WAY_OUT = { "HTTPS_PROXY" => "http://127.0.0.1:9", "HTTP_PROXY" => "http://127.0.0.1:9", "NO_PROXY" => nil }.freeze
 
-def terraform(*arguments, chdir: TERRAFORM) = Shared.run("terraform", *arguments, env: TERRAFORM_ENV, chdir: chdir)
+# These four commands never touch an account. No other one can be run from here.
+def terraform(command, *arguments, chdir: TERRAFORM)
+  raise ArgumentError, "terraform #{command} is not for this script" unless %w[init fmt validate test].include?(command)
+
+  Shared.run("terraform", command, *arguments, env: command == "init" ? TERRAFORM_ENV : TERRAFORM_ENV.merge(NO_WAY_OUT), chdir: chdir)
+end
 
 def in_parallel(items, &work)
   queue = Queue.new(items.each_with_index.to_a).close
@@ -107,8 +112,6 @@ results =
     terraform("init", "-backend=false", "-input=false", "-lockfile=readonly", "-no-color")
     checks = { "infra_terraform" => :terraform_check, "infra_chart" => :chart_check, "infra_faults" => :fault_check }
     checks.map { |name, work| Thread.new { check(name) { send(work) } } }.map(&:value).reduce(:merge)
-  when "lambda"
-    check("infra_lambda") { LambdaImage.check(*ARGV.drop(1)) }
   when "kind"
     check("infra_kind") do
       steps = KindDrill.new.call

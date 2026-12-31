@@ -1,36 +1,32 @@
 locals {
   arn_suffix = "${var.region}:${var.account_id}"
 
-  # The credentials that exist, and the workloads that may read each. RDS makes and rotates `owner`; Terraform creates
-  # the other two empty, and their values are written by hand. No secret value ever reaches the state.
+  # The credentials that exist, the workloads that may read each, and what each becomes in the pod: environment variable =>
+  # key in the secret. Terraform creates them empty and their values are written by hand, so no value ever reaches the state.
   secrets = {
-    owner = { arn = module.database.owner_secret_arn, readers = ["migrate"] }
-    app   = { arn = aws_secretsmanager_secret.this["app"].arn, readers = ["jobs", "migrate", "web"] }
-    rails = { arn = aws_secretsmanager_secret.this["rails"].arn, readers = ["jobs", "migrate", "web"] }
-  }
-
-  # Environment variable => key in the secret.
-  secret_env = {
-    web = {
-      app   = { PGUSER = "username", PGPASSWORD = "password" }
-      rails = { SECRET_KEY_BASE = "secret_key_base" }
+    owner = {
+      readers = ["migrate"]
+      env     = { DATABASE_USER = "username", DATABASE_PASSWORD = "password" }
     }
-    jobs = {
-      app   = { PGUSER = "username", PGPASSWORD = "password" }
-      rails = { SECRET_KEY_BASE = "secret_key_base" }
+    app = {
+      readers = ["jobs", "web"]
+      env     = { DATABASE_USER = "username", DATABASE_PASSWORD = "password" }
     }
-    migrate = {
-      owner = { PGUSER = "username", PGPASSWORD = "password" }
-      app   = { APP_DB_USER = "username", APP_DB_PASSWORD = "password" }
-      rails = { SECRET_KEY_BASE = "secret_key_base" }
+    rails = {
+      readers = ["jobs", "migrate", "web"]
+      env     = { SECRET_KEY_BASE = "secret_key_base" }
+    }
+    tokens = {
+      readers = ["web"]
+      env     = { TOKEN_SIGNING_KEY = "private_key" }
     }
   }
 
   # The appetite pods are not here: they call nothing in AWS, so they have no identity to steal.
   workloads = {
-    web     = { invokes = [module.appetite.alias_arn] }
-    jobs    = { invokes = [module.appetite.alias_arn] }
-    migrate = { invokes = [] }
+    web     = { asks = [module.appetite.alias_arn] }
+    jobs    = { asks = [module.appetite.alias_arn] }
+    migrate = { asks = [] }
   }
 }
 
@@ -89,9 +85,9 @@ module "identity" {
   cluster_name    = module.cluster.name
   namespace       = var.name
   service_account = each.key
-  secret_arns     = [for secret in local.secrets : secret.arn if contains(secret.readers, each.key)]
+  secret_arns     = [for name, secret in local.secrets : aws_secretsmanager_secret.this[name].arn if contains(secret.readers, each.key)]
   kms_key_arn     = aws_kms_key.this.arn
-  function_arns   = each.value.invokes
+  function_arns   = each.value.asks
 }
 
 module "alarms" {
@@ -104,7 +100,7 @@ module "alarms" {
 }
 
 resource "aws_secretsmanager_secret" "this" {
-  for_each = toset(["app", "rails"])
+  for_each = local.secrets
 
   name       = "${var.name}/${each.key}"
   kms_key_id = aws_kms_key.this.arn

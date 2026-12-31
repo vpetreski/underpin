@@ -45,8 +45,8 @@ spec:
         - podSelector:
             matchLabels: {{- include "underpin.labels" (dict "root" $ "name" "appetite") | nindent 14 }}
       ports: [{ protocol: TCP, port: {{ $.Values.appetite.port }} }]
-    {{- if hasPrefix "arn:" $.Values.appetiteUrl }}
-    # Lambda has no fixed address: HTTPS to anywhere public, and the agent on the node that hands out the pod's AWS identity.
+    {{- if hasPrefix "https:" $.Values.appetiteUrl }}
+    # A function has no fixed address: HTTPS to anywhere public, and the agent on the node that hands out the pod's AWS identity.
     - to:
         - ipBlock: { cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16] }
       ports: [{ protocol: TCP, port: 443 }]

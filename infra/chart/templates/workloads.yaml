@@ -17,6 +17,11 @@ metadata:
 spec:
   replicas: {{ $values.replicas }}
   revisionHistoryLimit: 5
+  {{- if not $values.port }}
+  # Nothing can be asked over a port, so a new pod counts only after it has stayed up. If one of its processes dies, the
+  # first one starts it again; if the first one dies, Kubernetes does.
+  minReadySeconds: 15
+  {{- end }}
   # A new pod must be ready before an old one goes.
   strategy:
     type: RollingUpdate
@@ -61,17 +66,6 @@ spec:
           lifecycle:
             preStop:
               sleep: { seconds: 10 }
-          {{- else }}
-          # No port to ask: the process touches this file at least every 30 seconds while it works.
-          startupProbe:
-            exec: { command: [test, -f, /tmp/alive] }
-            periodSeconds: 2
-            failureThreshold: 60
-          livenessProbe:
-            exec: { command: [sh, -c, 'test -n "$(find /tmp/alive -mmin -2)"'] }
-            periodSeconds: 30
-            timeoutSeconds: 5
-            failureThreshold: 2
           {{- end }}
 ---
 apiVersion: policy/v1

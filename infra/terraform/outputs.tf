@@ -12,17 +12,23 @@ output "helm_values" {
     aws = {
       region = var.region
       secrets = {
-        for workload, secrets in local.secret_env : workload => [
-          for name, env in secrets : { name = name, arn = local.secrets[name].arn, env = env }
+        for workload in keys(local.workloads) : workload => [
+          for name, secret in local.secrets : { name = name, arn = aws_secretsmanager_secret.this[name].arn, env = secret.env }
+          if contains(secret.readers, workload)
         ]
       }
     }
   })
 }
 
-output "appetite_function_arn" {
-  description = "Set `appetiteUrl` in the chart to this to send decisions to Lambda instead of the pods."
-  value       = module.appetite.alias_arn
+output "appetite_function_url" {
+  description = "`appetiteUrl` in the chart, to ask Lambda instead of the pods. It answers only requests that are signed with an AWS identity."
+  value       = module.appetite.url
+}
+
+output "database_master_secret_arn" {
+  description = "Used once, by a person, to make the two database roles. No workload may read it."
+  value       = module.database.master_secret_arn
 }
 
 output "ci_role_arn" {

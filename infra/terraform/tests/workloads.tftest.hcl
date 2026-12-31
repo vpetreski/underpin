@@ -48,7 +48,7 @@ run "function" {
 
   variables {
     image_uri = "111122223333.dkr.ecr.us-east-1.amazonaws.com/underpin/appetite@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    command   = ["aws_lambda_ric", "app.handler"]
+    command   = ["bundle", "exec", "aws_lambda_ric", "lambda.Appetite::Lambda.call"]
   }
 
   assert {
@@ -65,6 +65,11 @@ run "function" {
     condition     = aws_lambda_alias.live.function_version == aws_lambda_function.this.version && aws_lambda_function.this.publish
     error_message = "FUNCTION: the alias does not name one fixed version."
   }
+
+  assert {
+    condition     = aws_lambda_function_url.live.authorization_type == "AWS_IAM"
+    error_message = "PUBLIC: anybody on the internet can ask the function."
+  }
 }
 
 run "function_refuses_a_tag" {
@@ -76,7 +81,7 @@ run "function_refuses_a_tag" {
 
   variables {
     image_uri = "111122223333.dkr.ecr.us-east-1.amazonaws.com/underpin/appetite:latest"
-    command   = ["aws_lambda_ric", "app.handler"]
+    command   = ["bundle", "exec", "aws_lambda_ric", "lambda.Appetite::Lambda.call"]
   }
 
   expect_failures = [var.image_uri]

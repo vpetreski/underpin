@@ -5,12 +5,22 @@ mock_provider "aws" {
 
 override_resource {
   target = aws_secretsmanager_secret.this["app"]
-  values = { arn = "arn:aws:secretsmanager:us-east-1:111122223333:secret:app-BBBBBB" }
+  values = { arn = "arn:aws:secretsmanager:us-east-1:111122223333:secret:app-AAAAAA" }
+}
+
+override_resource {
+  target = aws_secretsmanager_secret.this["owner"]
+  values = { arn = "arn:aws:secretsmanager:us-east-1:111122223333:secret:owner-AAAAAA" }
 }
 
 override_resource {
   target = aws_secretsmanager_secret.this["rails"]
-  values = { arn = "arn:aws:secretsmanager:us-east-1:111122223333:secret:rails-CCCCCC" }
+  values = { arn = "arn:aws:secretsmanager:us-east-1:111122223333:secret:rails-AAAAAA" }
+}
+
+override_resource {
+  target = aws_secretsmanager_secret.this["tokens"]
+  values = { arn = "arn:aws:secretsmanager:us-east-1:111122223333:secret:tokens-AAAAAA" }
 }
 
 variables {
@@ -43,9 +53,9 @@ run "least_privilege" {
         if anytrue([for action in statement.Action : startswith(action, "secretsmanager:")])
       ]))
       } == {
-      web     = tolist(["app-BBBBBB", "rails-CCCCCC"])
-      jobs    = tolist(["app-BBBBBB", "rails-CCCCCC"])
-      migrate = tolist(["app-BBBBBB", "owner-AAAAAA", "rails-CCCCCC"])
+      web     = tolist(["app-AAAAAA", "rails-AAAAAA", "tokens-AAAAAA"])
+      jobs    = tolist(["app-AAAAAA", "rails-AAAAAA"])
+      migrate = tolist(["owner-AAAAAA", "rails-AAAAAA"])
     }
     error_message = "SECRETS: a workload can read a secret that is not its own, or cannot read one it needs."
   }
@@ -58,12 +68,18 @@ run "least_privilege" {
   }
 
   assert {
-    condition     = alltrue([for name in ["app", "rails"] : aws_secretsmanager_secret.this[name].kms_key_id == aws_kms_key.this.arn]) && aws_kms_key.this.enable_key_rotation
+    condition     = alltrue([for secret in aws_secretsmanager_secret.this : secret.kms_key_id == aws_kms_key.this.arn]) && aws_kms_key.this.enable_key_rotation
     error_message = "ENCRYPTION: a secret does not use the platform key, or the key is never rotated."
   }
 }
 
 run "chart_and_configuration_agree" {
+  # The start command on Lambda is the one that the image's own test runs in the emulator.
+  assert {
+    condition     = strcontains(file("../../appetite/test/image_check.rb"), "start(${join(", ", formatlist("\"%s\"", var.appetite_lambda_command))}, image: EMULATED")
+    error_message = "FUNCTION: nobody has tried this start command."
+  }
+
   # The chart is tested with this same file, so the two cannot drift apart.
   assert {
     condition     = output.helm_values == yamlencode(yamldecode(file("../chart/ci/eks.yaml")))

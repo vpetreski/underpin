@@ -1,5 +1,8 @@
-# What must wake somebody during this move. The monolith writes one JSON line per event (docs/contracts.md); the filters turn
-# lines into metrics. The CloudWatch add-on puts what a container wrote under `log_processed`.
+# What must wake somebody during this move. The filters turn log lines of the monolith into metrics, one JSON line per event:
+#   {"event":"appetite.compared","carrier":"...","result":"equal|mismatch|timeout"}
+#   {"event":"switch.moved","tenant":"...","carrier":"...","from":"...","to":"...","direction":"forward|back"}
+#   {"event":"switch.position","tenant":"...","carrier":"...","position":"legacy|shadow|canary|service","proved":true}   every minute
+# The CloudWatch add-on puts what a container wrote under `log_processed`.
 variable "name" { type = string }
 variable "log_group_name" { type = string }
 variable "function_name" { type = string }

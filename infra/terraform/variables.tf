@@ -79,5 +79,5 @@ variable "monolith_digest" {
 variable "appetite_lambda_command" {
   description = "What the appetite image runs on Lambda. Its default command is the HTTP server."
   type        = list(string)
-  default     = ["aws_lambda_ric", "app.handler"]
+  default     = ["bundle", "exec", "aws_lambda_ric", "lambda.Appetite::Lambda.call"]
 }

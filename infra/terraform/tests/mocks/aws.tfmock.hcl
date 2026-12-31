@@ -43,6 +43,6 @@ mock_resource "aws_eks_cluster" {
 mock_resource "aws_db_instance" {
   defaults = {
     address            = "underpin.mock.us-east-1.rds.amazonaws.com"
-    master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:us-east-1:111122223333:secret:owner-AAAAAA" }]
+    master_user_secret = [{ secret_arn = "arn:aws:secretsmanager:us-east-1:111122223333:secret:master-AAAAAA" }]
   }
 }

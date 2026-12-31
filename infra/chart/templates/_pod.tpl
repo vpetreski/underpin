@@ -42,6 +42,9 @@ securityContext:
 resources: {{- toYaml $values.resources | nindent 2 }}
 volumeMounts:
   - { name: tmp, mountPath: /tmp }
+  {{- if eq $values.image "monolith" }}
+  - { name: tmp, mountPath: /app/monolith/tmp }
+  {{- end }}
   {{- if hasKey .root.Values.aws.secrets .name }}
   - { name: secrets, mountPath: /run/secrets/underpin, readOnly: true }
   {{- end }}
@@ -50,9 +53,11 @@ env:
   - { name: PORT, value: {{ $values.port | quote }} }
   {{- end }}
   {{- if eq $values.image "monolith" }}
-  - { name: PGHOST, value: {{ .root.Values.database.host | quote }} }
-  - { name: PGDATABASE, value: {{ .root.Values.database.name | quote }} }
+  - { name: RAILS_ENV, value: production }
+  - { name: DATABASE_HOST, value: {{ .root.Values.database.host | quote }} }
+  - { name: DATABASE_PORT, value: "5432" }
   - { name: PGSSLMODE, value: {{ .root.Values.database.sslMode | quote }} }
+  - { name: ALLOWED_HOSTS, value: {{ join "," .root.Values.web.hosts | quote }} }
   - { name: APPETITE_URL, value: {{ .root.Values.appetiteUrl | default "http://appetite" | quote }} }
 envFrom:
   - secretRef: { name: underpin-{{ .name }} }

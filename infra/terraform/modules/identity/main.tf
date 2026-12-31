@@ -49,12 +49,23 @@ resource "aws_iam_role_policy" "this" {
           Condition = { StringEquals = { "kms:EncryptionContext:SecretARN" = var.secret_arns } }
         },
       ],
-      [for arn in var.function_arns : {
-        Sid      = "AskAppetite"
-        Effect   = "Allow"
-        Action   = ["lambda:InvokeFunction"]
-        Resource = [arn]
-      }],
+      # AWS wants both for a function URL. The second one is held to calls that came through the URL.
+      flatten([for arn in var.function_arns : [
+        {
+          Sid       = "AskAppetite"
+          Effect    = "Allow"
+          Action    = ["lambda:InvokeFunctionUrl"]
+          Resource  = [arn]
+          Condition = { StringEquals = { "lambda:FunctionUrlAuthType" = "AWS_IAM" } }
+        },
+        {
+          Sid       = "AskAppetiteThroughTheUrl"
+          Effect    = "Allow"
+          Action    = ["lambda:InvokeFunction"]
+          Resource  = [arn]
+          Condition = { Bool = { "lambda:InvokedViaFunctionUrl" = "true" } }
+        },
+      ]]),
     )
   })
 }

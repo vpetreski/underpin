@@ -1,4 +1,4 @@
-# The appetite image on Lambda. It has no address: only a role that may invoke the alias can ask it.
+# The appetite image on Lambda. Its address is on the internet, and it answers only requests signed by a role that may ask it.
 variable "name" { type = string }
 variable "image_uri" {
   type = string
@@ -73,6 +73,13 @@ resource "aws_lambda_alias" "live" {
   function_version = aws_lambda_function.this.version
 }
 
+resource "aws_lambda_function_url" "live" {
+  function_name      = aws_lambda_function.this.function_name
+  qualifier          = aws_lambda_alias.live.name
+  authorization_type = "AWS_IAM"
+}
+
+output "url" { value = aws_lambda_function_url.live.function_url }
 output "name" { value = aws_lambda_function.this.function_name }
 output "alias_arn" { value = aws_lambda_alias.live.arn }
 output "policy" { value = aws_iam_role_policy.this.policy }
