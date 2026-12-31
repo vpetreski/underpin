@@ -9,6 +9,8 @@ The parts of Underpin meet only here. A change to this page comes before the cod
   ranges are `Appetite::Fields::DOMAIN` in the monolith and `Appetite::Inputs` in the service; a test holds the two equal.
 - **Outcome**: `accept`, `refer`, `decline`, `not_offered`, `needs_answer`. `needs_answer` names one raw field (`founded_on`, not `years_in_business`), or `class_code`.
 - **Answer**: `{ outcome:, field: nil or symbol, reason: symbol }`. Two answers are **equal** when `outcome` and `field` are equal. A different `reason` is reported and does not block.
+- **Old method**, in the code `legacy`: the rule inside the monolith. **Service**, in the code `appetite`: the extracted one.
+- **Agency**, in the code `tenant`: a customer of the platform, with its own people. **Carrier**: an insurance company.
 - **Rulebook**: the rules of all carriers at one version, as canonical JSON. Its id is the SHA-256 of those bytes.
 
 ## Fields
@@ -58,7 +60,7 @@ Underpin::Bound.upper(mismatches:, requests:, alpha: 0.05)   # valid while it is
 
 ## The certificates (`proof/`)
 
-`ruby proof/certify.rb` traces both sides over the whole declared domain and writes `reports/certificate.json` (the legacy code against v01) and `reports/certificates/<rulebook id>.json` (each later version against the one before it, named
+`ruby proof/certify.rb` traces both sides over the whole declared domain and writes `reports/certificate.json` (the old method against v01) and `reports/certificates/<rulebook id>.json` (each later version against the one before it, named
 in `before`): `{ equal, checked_at, prover, schema, legacy_source, evaluator_source, rulebook, before, summary, regions, reason_changes, witness, paths, leaves_replayed }`.
 
 The five names `prover`, `schema`, `legacy_source`, `evaluator_source` and `rulebook` are SHA-256 values of the bytes they name; where a name stands for several files, of their bytes one after the other in the order of their paths. The list of
@@ -69,7 +71,7 @@ what the person reads, the regions are what will happen.
 
 - `POST /v1/decisions` with `{ rulebook, facts }` answers `{ rulebook, outcome, field, reason, evaluator_source }`. An unknown rulebook id is `409`, never a guess. All 24 facts
   are sent, `null` for a missing one; anything else is `422`.
-- `GET /healthz`: the process answers. `GET /readyz`: it can work. The monolith has both as well; it is ready without the appetite service, because then the legacy code answers.
+- `GET /healthz`: the process answers. `GET /readyz`: it can work. The monolith has both as well; it is ready without the appetite service, because then the old method answers.
 - The same image answers a Lambda event with the same body.
 
 ## Switch
@@ -77,22 +79,22 @@ what the person reads, the regions are what will happen.
 States per tenant and carrier: `legacy`, `shadow`, `canary`, `service`. One step at a time, forward only with a valid certificate and, from `shadow` on, a bound that holds. One step back is always allowed, without proof and without
 the service. The check and the step are one transaction. `spec/` holds the model; the rules marked with * are there because the model broke an earlier version of this page.
 
-- **What runs is what was proved.*** A step pins the rulebook id and the evaluator hash of its certificate to the route. A new rulebook or a new evaluator changes no answer until the lever moves again; an answer from another evaluator than
+- **What runs is what was proved.*** A step pins the rulebook id and the evaluator hash of its certificate to the route. A new rulebook or a new evaluator changes no answer until the switch moves again; an answer from another evaluator than
   the pinned one is a failed answer.
-- **The first move changes no answer.** It goes to rulebook v01, which is what the legacy code does, and needs `equal: true`.
+- **The first move changes no answer.** It goes to rulebook v01, which is what the old method does, and needs `equal: true`.
 - **A later rulebook may change answers.*** From one version to the next, on a route in `service`: the certificate lists the regions whose answer changes, and a named person has approved the digest of exactly that list and its summary. Both are in the audit.
 - **Who may.** Only a person with the role `operator`, signed in at that moment, moves the switch, in either direction. Only a person with the role `rules_approver` approves a changed list. Whoever moves the switch to a changed
   rulebook is not the one approver of its list: it takes two people. An agent has no role. A refusal is in the audit.
-- **What is stored** with an application is the answer and the rulebook id, not the route. An answer of the legacy code is stored with the id of v01.
-- **After a step back**, applications without a quote are decided again by the legacy code. An answer of the service that was still on its way is thrown away.* Issued quotes keep their answer.
+- **What is stored** with an application is the answer and the rulebook id, not the route. An answer of the old method is stored with the id of v01.
+- **After a step back**, applications without a quote are decided again by the old method. An answer of the service that was still on its way is thrown away.* Issued quotes keep their answer.
 - **A changed `effective_on`** always means a new decision. A quote that was given for the old date is withdrawn.*
 - **What the traffic has to say** before a step forward from `shadow` on. Two questions with two counts, both per carrier, rulebook and evaluator hash, over all tenants. A new evaluator starts at zero.*
-  - *Are its answers right?* The bound above, over the requests that the service answered, is at most 0.1 %. A different answer counts for ever; nobody can set this count back, or the bound would be worth nothing. Else `bound_too_high`.
-  - *Does it answer?* It answered the last 1,000 requests in time. A timeout, an error or an answer from another evaluator or for another rulebook sets this count to 0. Else `too_silent`. When the service is silent the legacy code
+  - *Are its answers right?* The bound above, over the requests that the service answered, is at most 0.1%. A different answer counts for ever; nobody can set this count back, or the bound would be worth nothing. Else `bound_too_high`.
+  - *Does it answer?* It answered the last 1,000 requests in time. A timeout, an error or an answer from another evaluator or for another rulebook sets this count to 0. Else `too_silent`. When the service is silent the old method
     answers, so a silence changes nobody's answer and is no reason to lock the switch for good.
   - The limit: a request without an answer is missing from the bound, and such requests may not be like the others.
-- **A decision is never turned away because of the switch.** If the switch moved during each of three tries, the legacy code decides while the switch is held.
-- **In the canary** the legacy answer wins a disagreement. In `service` the legacy code stands in when the service does not answer.
+- **A decision is never turned away because of the switch.** If the switch moved during each of three tries, the old method decides while the switch is held.
+- **In the canary** the legacy answer wins a disagreement. In `service` the old method stands in when the service does not answer.
 
 ## Settings
 

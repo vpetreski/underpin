@@ -46,7 +46,7 @@ A missing answer is normal at this stage and is never the same as zero. "Founded
 | **Larkmoor Mutual** (`larkmoor`) | `bop`, `gl`, `wc`; no `wc` in OH, WA, WY | food, shops, beauty salons, offices; new businesses too. Never bars, gas stations or smoke shops | revenue up to 5,000,000 accept, up to 10,000,000 refer; at most 2 losses and 20,000 in three years | asks |
 | **Quillhaven Casualty** (`quillhaven`) | `gl`, `auto`, `wc`; no `wc` in OH, WA, WY; no contractors for `gl` in NY | contractors, landscapers, trucking. No roofers in FL | three years under the same owner, or refer when the owner has three years in the trade; payroll up to 750,000 accept, up to 2,000,000 refer; `auto` up to 25 vehicles | declines |
 | **Dunmarrow Specialty** (`dunmarrow`) | `gl`, surplus lines | what others decline. No professional offices | every answer is a referral | refers |
-| **Fennimoor Fire & Casualty** (`fennimoor`) | `bop`; not in WY | restaurants, shops, small manufacturers. Never gyms | if the building is insured: not older than 25 years unless its systems were renewed in the last 15; more than 1,320 feet (a quarter mile) from the coast; manufacturers without sprinklers refer. Restaurants: three years in business, at most 50 % liquor. Shops: more than 50 % online refer | declines |
+| **Fennimoor Fire & Casualty** (`fennimoor`) | `bop`; not in WY | restaurants, shops, small manufacturers. Never gyms | if the building is insured: not older than 25 years unless its systems were renewed in the last 15; more than 1,320 feet (a quarter mile) from the coast; manufacturers without sprinklers refer. Restaurants: three years in business, at most 50% liquor. Shops: more than 50% online refer | declines |
 | **Velloway Insurance** (`velloway`) | `bop`, `gl`; not in CA; in FL for policies that start on or after 1 January 2027, renewals from 1 March 2027 | offices, software, clean shops, a few inside trades. Never refers | revenue below 5,000,000; at most 50 employees, contractors 15 | declines |
 | **Tarnsey Indemnity** (`tarnsey`) | `wc`; not in OH, WA; WY refer | everyone but roofers and long-haul trucking | payroll up to 1,500,000 accept, up to 5,000,000 refer; no gap in cover where cover was a duty | refers |
 
@@ -91,7 +91,7 @@ version of its own, and the people who own the rules can see exactly whose answe
 | # | What the old code does | What is right | An applicant that shows it | Old, new | Version |
 |---|---|---|---|---|---|
 | 1 | a split 2017 code becomes one of its parts | ask which one, where it matters | Larkmoor `bop`, 2017 code 453998, in truth a smoke shop | accept, question | 2 |
-| 2 | looks for internet sellers by the code 454110, which was translated away before | ask for the share of online sales | Fennimoor, clothing shop, 80 % online | accept, refer | 3 |
+| 2 | looks for internet sellers by the code 454110, which was translated away before | ask for the share of online sales | Fennimoor, clothing shop, 80% online | accept, refer | 3 |
 | 3 | the list still has the old code of software publishers | the 2022 code | Velloway `gl`, software publisher | **decline, accept** | 4 |
 | 4 | excludes gas stations by "starts with 447" | the 2022 code | Larkmoor `gl`, gas station | accept, decline | 5 |
 | 5 | revenue up to and including the limit | below the limit | Velloway, revenue of exactly 5,000,000 | accept, decline | 6 |
@@ -107,9 +107,9 @@ The four in bold are the dangerous ones: a wrong no. Nobody complains about a qu
 
 The exact applicants are in `appetite/rulebooks/history.json`.
 
-## People, licences and software
+## People, licenses and software
 
-Connecticut's law is typical in its words: a person may not "sell, solicit or negotiate insurance" without a licence for that line [13]. A program has no licence, so it can prepare a quote for somebody who has one. Texas goes further
+Connecticut's law is typical in its words: a person may not "sell, solicit or negotiate insurance" without a license for that line [13]. A program has no license, so it can prepare a quote for somebody who has one. Texas goes further
 for automated decisions with consequences: its insurance department "expects a person to review and agree with all decisions before action is taken" [14]. In New York an insurer has to keep an application for six calendar years even when no policy
 came of it [15]. That is why a declined application, its rulebook and its answer are stored here too.
 

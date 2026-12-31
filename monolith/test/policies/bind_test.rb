@@ -100,12 +100,12 @@ class BindTest < ActiveSupport::TestCase
     assert_refused(:quote_outdated) { bind(@agency, @quote) }
   end
 
-  test "licence, appointment and binding authority are three different things" do
-    { licence_missing: { licences: [%w[NY gl]] }, appointment_missing: {}, binding_authority_missing: { authority: nil },
+  test "license, appointment and binding authority are three different things" do
+    { license_missing: { licenses: [%w[NY gl]] }, appointment_missing: {}, binding_authority_missing: { authority: nil },
       binding_authority_exceeded: { authority: 100 } }.each do |code, options|
-      agency = make_agency(**options.except(:licences))
+      agency = make_agency(**options.except(:licenses))
       quote = make_quotes(agency, make_application(agency)).fetch("larkmoor")
-      within(agency) { Access::Licence.where(line: "bop").update_all(expires_on: Date.yesterday) } if code == :licence_missing
+      within(agency) { Access::License.where(line: "bop").update_all(expires_on: Date.yesterday) } if code == :license_missing
       within(agency) { Access::Appointment.where(carrier: "larkmoor").update_all(ends_on: Date.yesterday) } if code == :appointment_missing
       assert_refused(code) { bind(agency, quote) }
     end

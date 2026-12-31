@@ -18,7 +18,7 @@ module Access
             user = User.create!(name: "Ana", **ana)
             User.create!(name: "Omar", roles: [Roles::OPERATOR], **omar)
             User.create!(name: "Rosa", roles: [Roles::RULES_APPROVER], **rosa)
-            states.product(lines) { |state, line| Licence.create!(user_id: user.id, state:, line:, number: "#{state}-#{line}-1", expires_on: 2.years.from_now) }
+            states.product(lines) { |state, line| License.create!(user_id: user.id, state:, line:, number: "#{state}-#{line}-1", expires_on: 2.years.from_now) }
             carriers.each { |carrier| Appointment.create!(carrier:) }
             carriers.product(lines) { |carrier, line| BindingAuthority.create!(carrier:, line:, max_premium:) }
             Agent.create!(client_id: "quoting-agent", name: "Quoting agent", secret_digest: Agent.digest(secret), scopes: Actor::AGENT_SCOPES)

@@ -2,13 +2,13 @@
 
 ## The problem
 
-An agency fills in one application for a small business. Six insurance companies are asked whether they want it, and those who do give a price. A person picks one and binds it: from then on there is cover.
+An agency fills in one application for a small business. Six insurance companies (carriers) are asked whether they want it, and those who do give a price. A person picks one and binds it: from then on there is cover.
 
 All of that is one Rails application. One decision in it, **appetite**, is asked six times for every application, changes on the rhythm of the insurance companies and not of the software, and is what an AI agent wants to know first. It moves out. Three things make that dangerous:
 
 1. **It is live.** There is no night without applications.
 2. **Its mistakes are silent.** An agency that hears "no" goes elsewhere. No error, no ticket.
-3. **Nobody knows all of its rules.** Some of what it does was never meant. People have worked around it for years.
+3. **Nobody knows all of its rules.** Some of what it does was never meant.
 
 ## The border
 
@@ -45,29 +45,29 @@ Dates become ages on the side of the monolith, once, for both. So old and new al
 | State | Who answers | What happens beside it | To go on |
 |---|---|---|---|
 | `legacy` | the old method | nothing | the proof: no applicant gets another answer |
-| `shadow` | the old method | a job asks the service later and compares | the proof, the bound at or below 0.1 %, and the last 1,000 requests answered in time |
+| `shadow` | the old method | a job asks the service later and compares | the proof, the bound at or below 0.1%, and the last 1,000 requests answered in time |
 | `canary` | the service for one application in ten; where they disagree, the old method | both are compared | the same again |
 | `service` | the service; the old method if it does not answer in half a second | both are compared, until the first repaired rule | |
 
-The lever stands for one agency and one carrier. A step forward happens in one transaction: lock the lever, read the certificate and hash the files again, read the bound, move, write the audit. It stores **what was proved** next to the state, namely the rulebook and the
+The switch stands for one agency and one carrier. A step forward happens in one transaction: lock the switch, read the certificate and hash the files again, read the bound, move, write the audit. It stores **what was proved** next to the state, namely the rulebook and the
 evaluator. An answer from anything else is a failed answer. So a deployment alone never changes what anybody hears.
 
 A step back asks for nothing. Applications without a price are decided again by the old method, and an answer that was still on its way is thrown away. A price that somebody already has in hand stays as it is.
 
 ## When the service is gone
 
-A call has half a second and no retry. After the first failure in a request the other carriers are not asked again. The old method answers, its answer is stored with the rulebook it stands for, and the lever cannot move forward until 1,000 requests in a row were answered in time. The person notices half a second.
+A call has half a second and no retry. After the first failure in a request the other carriers are not asked again. The old method answers, its answer is stored with the rulebook it stands for, and the switch cannot move forward until 1,000 requests in a row were answered in time. The person notices half a second.
 There is no circuit breaker, so a long outage costs that half second for each new application. That is the first thing to add if this were real.
 
-While the service is gone, a carrier with a repaired rule gets the old, unrepaired answer. That is a choice: an answer that was right for ten years, instead of none.
+While the service is gone, a carrier with a repaired rule gets the old, unrepaired answer. That is a choice: the answer from before the repair, instead of none.
 
 ## Money, people and agents
 
-- **One bind.** Version 1, version 2 and the web app end in the same method. It wants a person with a live session, and a confirmation that the web app signed for exactly this price, cover, version and expiry. It checks licence, appointment and authority. Asked twice, it gives the
+- **One bind.** Version 1, version 2 and the web app end in the same method. It wants a person with a live session, and a confirmation that the web app signed for exactly this price, cover, version and expiry. It checks the person's license for that state, the agency's contract with the carrier, and the premium up to which it may bind. Asked twice, it gives the
   same policy ([0006](adr/0006-one-bind-by-a-person.md)).
 - **Agents** exchange the token of a person for a weaker one with both names in it (RFC 8693). The right to bind cannot be had there.
 - **Agencies** are kept apart by the database, not by care in the code ([0005](adr/0005-the-database-keeps-tenants-apart.md)).
-- **Work that must follow a change** goes through an outbox: a row in the same transaction. It can be handed over twice, never lost, and each job bears that.
+- **Work that must follow a change** goes through an outbox: a row in the same transaction. It may be delivered twice, never lost; every job is idempotent.
 
 ## What is not here
 
@@ -80,4 +80,4 @@ An event bus, a rules language of our own, a front-end framework, more than one 
 | a rule needs two numbers of the applicant compared | declare the difference as a field of its own. The prover follows it |
 | a carrier wants to change its rules every day | the certificates are already made per version; put them in a store instead of the repository |
 | the proof takes minutes | trace each carrier alone. They share nothing |
-| the old method is asked no more | delete it, and with it the comparison, the shadow and the lever. That is the point of all this |
+| the old method is asked no more | delete it, and with it the comparison, the shadow and the switch. That is the point of all this |

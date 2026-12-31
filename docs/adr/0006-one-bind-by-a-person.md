@@ -4,7 +4,7 @@
 
 ## Context
 
-To bind is to promise money. Three doors lead there: an old API, a new one and the web app. AI agents use one of them for people who have a licence. A program has none.
+To bind is to promise money. Three doors lead there: an old API, a new one and the web app. AI agents use one of them for people who have a license. A program has none.
 
 ## Decision
 

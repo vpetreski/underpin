@@ -42,8 +42,8 @@ class CreateAccess < ActiveRecord::Migration[8.1]
       t.index %i[tenant_id client_id], unique: true
     end
 
-    # A licence is per person, state and line. An appointment and a binding authority are given to the agency.
-    tenant_table :licences do |t|
+    # A license is per person, state and line. An appointment and a binding authority are given to the agency.
+    tenant_table :licenses do |t|
       t.bigint :user_id, null: false
       t.string :state, null: false
       t.string :line, null: false
@@ -52,7 +52,7 @@ class CreateAccess < ActiveRecord::Migration[8.1]
       t.timestamps
       t.index %i[tenant_id user_id state line], unique: true
     end
-    tenant_reference :licences, :users, :user_id
+    tenant_reference :licenses, :users, :user_id
 
     tenant_table :appointments do |t|
       t.string :carrier, null: false

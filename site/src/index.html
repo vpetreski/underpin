@@ -9,7 +9,7 @@
 <meta name="color-scheme" content="light">
 <link rel="canonical" href="https://underpin-rails.vercel.app/">
 <meta property="og:title" content="Underpin">
-<meta property="og:description" content="Move a live decision out of a Rails monolith, and keep the switch locked until it is proved that nobody's answer changed.">
+<meta property="og:description" content="Move a live decision out of a Rails monolith, and keep the lever locked until it is proved that nobody's answer changed.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://underpin-rails.vercel.app/">
 <link rel="icon" href="{{assets}}/icon.svg" type="image/svg+xml">
@@ -30,11 +30,11 @@
 <header>
   <div class="title">
     <h1>Underpin</h1>
-    <p>Move a live decision out of a Rails monolith, and keep the switch locked until it is proved that nobody's answer changed.</p>
+    <p>Move a live decision out of a Rails monolith, and keep the lever locked until it is proved that nobody's answer changed.</p>
   </div>
   <nav aria-label="Elsewhere">
     <a href="https://github.com/vpetreski/underpin">Repository</a>
-    <a href="https://github.com/vpetreski/underpin/tree/main/spec">Model of the switch</a>
+    <a href="https://github.com/vpetreski/underpin/tree/main/spec">TLA+ model</a>
     <a href="https://vanja.io/underpin/">Article</a>
   </nav>
 </header>
@@ -54,7 +54,7 @@
 </div>
 
 <fieldset class="carriers">
-  <legend>Both carriers are proved. On the table:</legend>
+  <legend>Both carriers (insurers) are proved. Show:</legend>
   {{carriers}}
 </fieldset>
 
@@ -103,7 +103,7 @@
     <ul>
       <li><b>That a rule is right.</b> Only that both sides say the same. The old method has mistakes, and the first move carries them over on purpose.</li>
       <li><b>Anything outside the declared fields.</b> If a kind of applicant is missing there, nobody looks at them. Ages and years come from dates before the method sees them; that part has its own tests.</li>
-      <li><b>That the service answers in time, with fresh facts and with this code.</b> That is what shadow traffic is for. Its bound of 0.1 % holds with 95 % confidence, if requests are independent and the rate is constant.</li>
+      <li><b>That the service answers in time, with fresh facts and with this code.</b> That is what shadow traffic is for. Its bound of 0.1% holds with 95% confidence, if requests are independent and the rate is constant.</li>
       <li><b>That nothing is hidden from it.</b> The proof that a release depends on runs in a closed process, where the clock, files and the network refuse. A browser page cannot do that.</li>
     </ul>
   </div>
@@ -111,11 +111,11 @@
     <h2>What is real, what is invented</h2>
     <p><b>Real:</b> the prover, the evaluator and the old method are the repository's own files, run by Ruby {{ruby}} in WebAssembly. A script cut the rules down to {{cut}}, and a test proves that the cut answers like the original.</p>
     <p><b>Invented:</b> the carriers, their rules, the applicants and the traffic. The building is one of 1930 that was moved while people worked in it.</p>
-    <p><b>Only drawn:</b> the lever. The real one is a row in a database, one for each broker and carrier, and the check and the step are one transaction. A <a href="https://github.com/vpetreski/underpin/tree/main/spec">model</a> tries every order in which that can go wrong.</p>
+    <p><b>Only drawn:</b> the lever. The real one is a row in a database, one for each agency and carrier, and the check and the step are one transaction. A <a href="https://github.com/vpetreski/underpin/tree/main/spec">TLA+ model</a> tries every order in which that can go wrong.</p>
   </div>
 </section>
 </main>
-<footer><p>No tracker, no cookie, no other server. After loading, this page works without a network. MIT licence. <a href="{{assets}}/licences.txt">Licences of Ruby, its WebAssembly runtime and the typefaces</a></p></footer>
+<footer><p>No tracker, no cookie, no other server. After loading, this page works without a network. MIT license. <a href="{{assets}}/licenses.txt">Licenses of Ruby, its WebAssembly runtime and the typefaces</a></p></footer>
 </div>
 </body>
 </html>

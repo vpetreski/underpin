@@ -19,5 +19,5 @@ Row-level security in PostgreSQL, forced, and an application role that owns no t
 ## What it costs
 
 - Every access needs a transaction, reading too.
-- Rails remembers answers to a query by its text, and the text does not name the agency. So the memory is emptied when the agency changes. A test holds that.
+- The Rails query cache is keyed by SQL text, which does not name the agency. So it is cleared when the agency changes; a test checks that.
 - The comparison of old and new counts over all agencies. Its table has no agency and holds only numbers.

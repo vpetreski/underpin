@@ -1,4 +1,4 @@
-# Runbook: moving the lever
+# Runbook: moving the switch
 
 For the person on duty who has never seen this. `./underpin` runs everything on one machine; in a cluster the same commands run in the monolith's pod as `bin/rails "switch:..."`.
 
@@ -15,7 +15,7 @@ bin/rails "switch:back[harbor,larkmoor,service]"       # the last word is the st
 
 "The switch is at canary" means that somebody else was faster. Look again. One step back from `service` is `canary`; repeat it down to `legacy`. Applications without a price are decided again by themselves within seconds. Prices that people already have stay valid.
 
-Then find the cause. Going forward again starts with the proof, not with hope.
+Then find the cause. Before you go forward again, run the proof.
 
 ## The normal move
 
@@ -27,12 +27,12 @@ Then find the cause. Going forward again starts with the proof, not with hope.
 ## A repaired rule
 
 1. Build the rulebook and the certificates. Both are reviewed like code.
-2. A person with the role `rules_approver` opens `/rulebooks/ID`, reads whose answer changes, and approves. It cannot be the person who moves the lever, not even when somebody has both roles.
+2. A person with the role `rules_approver` opens `/rulebooks/ID`, reads whose answer changes, and approves. It cannot be the person who moves the switch, not even when somebody has both roles.
 3. `switch:rulebook[AGENCY,CARRIER,FROM,TO]`.
 
 ## A new version of the service
 
-Its evaluator has another hash. If the old version is gone before the lever has moved, the old method answers everybody. Nobody is hurt, but the service has no say. So keep the old version running, prove the new one, compare it, move, then remove the old one.
+Its evaluator has another hash. If the old version is gone before the switch has moved, the old method answers everybody. Nobody is hurt, but the service is unused. So keep the old version running, prove the new one, compare it, move, then remove the old one.
 
 ## What the refusals mean
 
@@ -43,9 +43,9 @@ Its evaluator has another hash. If the old version is gone before the lever has 
 | `bound_too_high` | too few comparisons, or a difference. Look at the differences before you wait longer. Nobody can reset this count |
 | `too_silent` | the service did not answer one of the last 1,000 requests in time. Repair it, then wait |
 | `changes_not_approved` | nobody has signed whose answers change |
-| `second_person_needed` | you signed the list yourself. Somebody else signs it, or somebody else moves the lever |
+| `second_person_needed` | you signed the list yourself. Somebody else signs it, or somebody else moves the switch |
 | `role_missing` | you are signed in, but you are no operator |
-| `moved_meanwhile` | two people at one lever |
+| `moved_meanwhile` | somebody else moved it, or its rulebook, since you looked |
 
 ## What to watch
 

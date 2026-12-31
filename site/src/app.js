@@ -48,7 +48,7 @@ const ruby = new RubyWorker(limit, (share) => {
   $("percent").textContent = ` ${Math.round(share * 100)} %`;
   if (share === 1) {
     $("progress").hidden = true;
-    say("running", "Proving", "Ruby is here. Every path through both sides is being taken.");
+    say("running", "Proving", "Ruby loaded. Every path through both sides is being taken.");
   }
 });
 

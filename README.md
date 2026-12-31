@@ -2,19 +2,19 @@
 
 # Underpin
 
-**Move a live decision out of a Rails monolith, and keep the lever locked until it is proved that nobody gets a different answer.**
+**Move a live decision out of a Rails monolith, and keep the switch locked until it is proved that nobody gets a different answer.**
 
 [Try the prover in your browser](https://underpin-rails.vercel.app) · [Read the article, with a film](https://vanja.io/underpin/) · [How it is designed](docs/system-design.md) · [Run it](#run-it)
 
 </div>
 
-In 1930 a telephone company in Indianapolis moved its eight-storey building to the other side of the plot and turned it by ninety degrees. The people inside kept working and the telephones kept ringing. This repository does that with a decision
-inside a Rails application.
+In 1930 a telephone company in Indianapolis moved its eight-story building to the other side of the plot and turned it by ninety degrees. The people inside kept working and the telephones kept ringing. This repository does that with a decision
+inside a Rails app.
 
-The application sells insurance to small businesses. Its most important rule is **appetite**: does this insurance company want this kind of business at all? The rule grew for ten years inside the monolith. It has to become a service of its own, while
-people use it all day. The usual tools for that are tests and a comparison of live traffic. Both look at samples. And the worst mistake here makes no noise: **a wrong "no".** Nobody complains about an offer they never saw.
+The Rails app sells insurance to small businesses. Its most important rule is **appetite**: does this insurance company want this kind of business at all? The rule grew for ten years inside the monolith. It has to become a service of its own, while
+people use it all day. The usual tools for that are tests and a comparison of live traffic. Both look at samples. And the worst mistake here makes no noise: **a wrong "no".** Nobody complains about a quote they never saw.
 
-So the old method and the new service are both run over *every* applicant that the rules can tell apart. Only then does the lever move.
+So the old method and the new service are both run over *every* applicant that the rules can tell apart. Only then does the switch move.
 
 | | |
 |---|---:|
@@ -25,7 +25,7 @@ So the old method and the new service are both run over *every* applicant that t
 | Requests during the whole move under load | {{REQUESTS}} |
 | of them failed | {{FAILED}} |
 
-`time ruby proof/certify.rb` prints the first four, `./underpin drill` the last two. [How every number arose](reports/README.md).
+`time ruby proof/certify.rb` prints the first four, `./underpin drill` the last two. [Where each number is from](reports/README.md).
 
 **What is invented:** the six insurance companies, their rules, the agencies, all traffic, and the ten years: the old code is written to behave like code that grew that long. The class codes and state laws are real, [with sources](docs/insurance.md). The cloud part is written and tested, and was never applied to an account.
 
@@ -36,7 +36,7 @@ You need Docker. No account and no key.
 ```sh
 git clone https://github.com/vpetreski/underpin && cd underpin
 ./underpin up       # the monolith, the service, PostgreSQL, two agencies with people
-./underpin break    # change a rule by one dollar and watch the lever lock
+./underpin break    # change a rule by one dollar and watch the switch lock
 ./underpin drill    # the whole move under load, with a dead service and a step back
 ./underpin test     # every test
 ./underpin down     # removes all of it
@@ -56,18 +56,18 @@ payroll 750,000   accept   becomes   refer
 That is one dollar in one limit.
 
 **3. Move first, repair later.** The old rule has [twelve mistakes](docs/insurance.md#the-twelve-mistakes-in-the-old-code). The service repeats all twelve, so the move changes nothing. Afterwards each one is repaired alone. The same prover lists exactly whose answer
-changes, and a person signs that list before the lever moves.
+changes, and a person signs that list before the switch moves.
 
-**4. A proof cannot see everything, so watch too.** It knows nothing about slow networks, stale data or a wrong deployment. Live answers are compared as well, with a bound that stays honest while somebody looks at it all day. When the
-service is silent the old method answers, and the lever waits until the last 1,000 requests were answered in time. And one step back is always possible, without a proof and without the service.
+**4. A proof cannot see everything, so watch too.** It knows nothing about slow networks, stale data or a wrong deployment. Live answers are compared as well, with an error bound that holds however often you look. When the
+service is silent the old method answers, and the switch waits until the last 1,000 requests were answered in time. And one step back is always possible, without a proof and without the service.
 
-**5. An agent may ask, a person signs.** An AI agent can work for a signed-in person: fill in the application, ask for offers. Its token carries both names. It cannot bind a policy at any door, because there is only one bind and it wants a person.
+**5. An agent asks, a person decides.** An AI agent can work for a signed-in person: fill in the application, ask for quotes. Its token carries both names. It cannot bind (buy) a policy through any API: one method does that, and it needs a person.
 
 ## Where to look
 
 | | |
 |---|---|
-| [`monolith/`](monolith) | Rails 8.1 and PostgreSQL. Five packs with enforced borders, an API of many years ago beside version 2, row-level security, an audit in a chain |
+| [`monolith/`](monolith) | Rails 8.1 and PostgreSQL. Five packs with enforced borders, an old API beside version 2, row-level security, a hash-chained audit log |
 | [`appetite/`](appetite) | the extracted service. One image for Kubernetes and Lambda |
 | [`prover/`](prover) | the gem: trace, compare, bound |
 | [`proof/`](proof) | what is proved here, and the certificates that open the lock |
@@ -88,6 +88,6 @@ service is silent the old method answers, and the lever waits until the last 1,0
 
 None of the parts is new. The gem combines known ideas, and [names them](prover/README.md#credits).
 
-## Licence
+## License
 
 MIT

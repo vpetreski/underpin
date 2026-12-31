@@ -42,4 +42,4 @@ packed with brotli (3.5 MB), and unpacked for a server that does not send the `C
 
 - The lever on the page follows the rule of the real switch, but it is a drawing with no database behind it.
 - The proof in the browser runs without the guards of the closed process. What a release depends on is the proof in
-  `test/appetite/`.
+  [`proof/`](../proof).

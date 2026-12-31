@@ -1,6 +1,6 @@
 # Threat model
 
-What could go wrong on purpose, what stands in the way, and which test turns red without it. `BREAK=1 monolith/script/test` and `BREAK=1 agents/script/test` take the controls away one at a time.
+What an attacker could do, what stops it, and which test fails without it. `BREAK=1 monolith/script/test` and `BREAK=1 agents/script/test` take the controls away one at a time.
 
 **Protected:** the decision to bind, because it costs money and cannot be taken back. An agency's applications, quotes and policies. The rules by which carriers say yes or no. The record of who did what.
 
@@ -34,7 +34,7 @@ Tests are in `monolith/test`, those marked A in `agents/test/agents_test.rb`.
 
 - **The end of the audit chain can be cut off** by whoever owns the table. Only a head that was noted elsewhere shows it, and nothing here notes one elsewhere.
 - **There is no real identity provider.** Passwords, no second factor, no recovery. Two people means two accounts: one person with two accounts passes.
-- **No OAuth sign-in for agents.** The person copies a token to the agent. Who takes it on the way can use it for ten minutes as far as the agents' server allows, which means everything but binding. Tokens are not tied to the client that holds them.
+- **No OAuth sign-in for agents.** The person copies a token to the agent. Whoever intercepts it can use it for ten minutes as far as the agents' server allows, which means everything but binding. Tokens are not tied to the client that holds them.
 - **One signing key.** It has no id, so changing it ends every running token at once, and the public half is copied by hand. Whoever has it can sign anything except a live session.
 - **An invented answer looks like a real one.** The audit shows that an agent sent it, not where the agent had it from. The page before the bind shows the business, carrier, price and cover, not every answer.
 - **The agency sees one agent for everybody.** The program or model behind the agents' server is not known to the monolith. Turning it off turns it off for all.

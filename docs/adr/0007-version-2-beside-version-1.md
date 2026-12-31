@@ -8,7 +8,7 @@ Clients live on version 1: every answer is a 200, money is text with a dollar si
 
 ## Decision
 
-Both versions run side by side over the same packs. A door translates and decides nothing. Version 2 is described in OpenAPI, tests hold the description and the answers together, and every POST wants an `Idempotency-Key`. Version 1 is frozen by tests, down to its oddities, and says in its
+Both versions run side by side over the same packs. A door translates and decides nothing. Version 2 is described in OpenAPI, tests check the answers against it, and every POST wants an `Idempotency-Key`. Version 1 is frozen by tests, down to its oddities, and says in its
 headers when it ends (RFC 9745, RFC 8594).
 
 ## What else was possible

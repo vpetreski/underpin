@@ -50,7 +50,7 @@ class CarriersTest < ActiveSupport::TestCase
     assert_equal 1, audit(@agency, "quote.issued").size
   end
 
-  test "who declines is not asked, nor is a carrier without an appointment, and nobody without a licence" do
+  test "who declines is not asked, nor is a carrier without an appointment, and nobody without a license" do
     Quoting::Engines.legacy = ->(facts) { facts.carrier == :fennimoor ? StandIns::DECLINE.call(facts) : StandIns::ACCEPT.call(facts) }
     agency = make_agency(appointed: %w[larkmoor fennimoor])
     application = make_application(agency)
@@ -58,7 +58,7 @@ class CarriersTest < ActiveSupport::TestCase
     assert_equal({ "larkmoor" => "waiting", "fennimoor" => "not_asked", "velloway" => "not_appointed" }, lines.slice("larkmoor", "fennimoor", "velloway"))
 
     texas = make_application(agency, state: "TX")
-    assert_refused(:licence_missing) { Quoting::Quotes.request(agency.actor, texas.id, Quoting::Quotes.prepare(agency.actor, texas.id)) }
+    assert_refused(:license_missing) { Quoting::Quotes.request(agency.actor, texas.id, Quoting::Quotes.prepare(agency.actor, texas.id)) }
   end
 
   test "a changed effective date withdraws the quotes given for the old one, also one that arrives afterwards" do

@@ -104,7 +104,7 @@ function page(assets, cut) {
   return html.replace(/(<(?:input|select|button)\b(?![^>]*\bdisabled\b)[^>]*)>/g, "$1 disabled>");
 }
 
-function licences() {
+function licenses() {
   const of = (title, ...path) => `${title}\n${"=".repeat(title.length)}\n\n${text(modules, ...path)}\n`;
   return [
     of("Ruby and ruby.wasm", "@ruby/4.1-wasm-wasi/dist/LICENSE"), of("Notices of ruby.wasm", "@ruby/4.1-wasm-wasi/dist/NOTICE"),
@@ -128,7 +128,7 @@ for (const file of files(join(modules, "@bjorn3/browser_wasi_shim/dist")).filter
 }
 cpSync(join(modules, "@fontsource/staatliches/files/staatliches-latin-400-normal.woff2"), join(staged, "staatliches.woff2"));
 cpSync(join(modules, "@fontsource-variable/signika/files/signika-latin-wght-normal.woff2"), join(staged, "signika.woff2"));
-writeFileSync(join(staged, "licences.txt"), licences());
+writeFileSync(join(staged, "licenses.txt"), licenses());
 writeFileSync(join(staged, "ruby.json"), JSON.stringify({ files: rubyFiles(), cut }));
 writeFileSync(join(staged, "ruby.js"), `// Written by build.mjs.\nexport const RUBY = ${JSON.stringify({ packed: `/${name}.br.wasm`, raw: `/${name}.wasm`, size: wasm.raw.length, packedSize: wasm.packed.length })};\nexport const CUT = ${JSON.stringify(cut)};\n`);
 

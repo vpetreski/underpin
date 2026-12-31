@@ -6,10 +6,10 @@ module Access
   module Authority
     class << self
       def licensed!(actor, state:, line:)
-        found = Licence.where(user_id: actor.user_id, state: state.to_s, line: line.to_s).where(expires_on: today..).exists?
+        found = License.where(user_id: actor.user_id, state: state.to_s, line: line.to_s).where(expires_on: today..).exists?
         return if found
 
-        raise Refused.new(:forbidden, :licence_missing, "You hold no licence for #{line} in #{state}.")
+        raise Refused.new(:forbidden, :license_missing, "You hold no license for #{line} in #{state}.")
       end
 
       def appointed?(carrier)

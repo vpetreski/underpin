@@ -96,8 +96,8 @@ Underpin::Bound.upper(mismatches: 0, requests: 4_741)   # => 0.0009999..., with 
 
 An upper bound for the share of requests with a wrong answer, from a beta-binomial confidence sequence. It may be read
 after every request; the usual bound is made for a single look and is wrong far more often when it is watched
-(`test/bound_test.rb` computes both). The prior is Beta(1, 1000), chosen for a target of 0.1 %. Another one can be given,
-but it has to be fixed before the first request. The 95 % hold if requests are independent and the rate is constant; real
+(`test/bound_test.rb` computes both). The prior is Beta(1, 1000), chosen for a target of 0.1%. Another one can be given,
+but it has to be fixed before the first request. The 95% holds if requests are independent and the rate is constant; real
 traffic repeats and drifts. A new rulebook starts a new count.
 
 ## In the browser

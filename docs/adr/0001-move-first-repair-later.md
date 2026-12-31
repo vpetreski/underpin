@@ -8,7 +8,7 @@ The old rule has twelve mistakes. While it is rewritten, it is tempting to repai
 
 ## Decision
 
-The service first does exactly what the old method does, all twelve mistakes included. The move is allowed only when no applicant gets a different answer. Then each mistake is repaired in a rulebook version of its own, with the same lever. For that step the proof lists the applicants whose
+The service first does exactly what the old method does, all twelve mistakes included. The move is allowed only when no applicant gets a different answer. Then each mistake is repaired in a rulebook version of its own, with the same switch. For that step the proof lists the applicants whose
 answer changes, and a person who owns the rules signs exactly that list.
 
 ## What else was possible

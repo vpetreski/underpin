@@ -1,6 +1,6 @@
 # The monolith
 
-A Rails application for agencies that sell insurance to small businesses: an application comes in, carriers say whether they want it, they give a price, a
+A Rails app for agencies that sell insurance to small businesses: an application comes in, carriers say whether they want it, they give a price, a
 person binds. Agencies, carriers and traffic are invented.
 
 ```sh
@@ -12,7 +12,7 @@ BREAK=1 script/test              # takes each control away once and shows that a
 
 | Pack | What it is for | It may use |
 |---|---|---|
-| `access` | agencies, sessions, tokens, licences; the wall between tenants; audit, outbox, idempotency keys | nothing |
+| `access` | agencies, sessions, tokens, licenses; the wall between tenants; audit, outbox, idempotency keys | nothing |
 | `intake` | applications and their versions | access, appetite |
 | `quoting` | decisions, the switch between legacy code and service, the shadow, carriers, quotes | access, intake, appetite |
 | `policies` | confirm, bind, issue | access, intake, quoting |
@@ -59,11 +59,11 @@ saw: if somebody else moved it meanwhile, nothing happens. Moving needs a person
 is operator, and Rosa, who approves rules.
 
 Once the service answers, `"switch:rulebook[harbor,larkmoor,FROM,TO]"` takes a carrier to another version of the rules. The certificate for that change lists whose answers
-change. `ruby proof/certify.rb` writes it. A person with the role `rules_approver` reads a summary and the full list at `/rulebooks/TO` and approves it; without that, or when the same person moves the switch, it refuses. A step back from there leads to the legacy code's own rules.
+change. `ruby proof/certify.rb` writes it. A person with the role `rules_approver` reads a summary and the full list at `/rulebooks/TO` and approves it; without that, or when the same person moves the switch, it refuses. A step back from there leads to the old method's own rules.
 
 ## Limits
 
-- The bound holds with 95 % confidence if requests are independent and the rate is constant. It is about the requests that the service
+- The bound holds with 95% confidence if requests are independent and the rate is constant. It is about the requests that the service
   answered; those it did not answer are counted apart (`answered_in_a_row`), and they may not be like the others.
 - The 1,000 answers in a row are in the order in which they were counted, not in which they were asked. In `service` one silence ends the
   asking for that application, so the carriers after it are not asked and their count does not notice.

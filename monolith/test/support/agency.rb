@@ -12,13 +12,13 @@ module Agency
 
   def within(agency, &) = Access::Tenancy.within(agency.id, &)
 
-  def make_agency(licences: [%w[NY bop], %w[NY gl]], appointed: Appetite::Fields::CARRIERS.map(&:to_s), authority: 50_000)
+  def make_agency(licenses: [%w[NY bop], %w[NY gl]], appointed: Appetite::Fields::CARRIERS.map(&:to_s), authority: 50_000)
     slug = "agency-#{SecureRandom.hex(6)}"
     id = Agency.owner.exec_params("insert into tenants (slug, name, created_at, updated_at) values ($1, $1, now(), now()) returning id", [slug])[0]["id"].to_i
     secret = SecureRandom.hex(16)
     ana = { "ana" => [], "omar" => ["operator"], "rosa" => ["rules_approver"], "olga" => %w[operator rules_approver] }.map { |name, roles| make_person(id, slug, name, roles) }.first
     Access::Tenancy.within(id) do
-      licences.each { |state, line| Access::Licence.create!(user_id: ana, state:, line:, number: "L1", expires_on: 1.year.from_now) }
+      licenses.each { |state, line| Access::License.create!(user_id: ana, state:, line:, number: "L1", expires_on: 1.year.from_now) }
       appointed.each { |carrier| Access::Appointment.create!(carrier:) }
       appointed.product(%w[bop gl]).each { |carrier, line| Access::BindingAuthority.create!(carrier:, line:, max_premium: authority) } if authority
       Access::Agent.create!(client_id: "agent-#{slug}", name: "Quoting agent", secret_digest: Access::Agent.digest(secret), scopes: Access::Actor::AGENT_SCOPES)

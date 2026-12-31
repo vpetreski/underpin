@@ -1,6 +1,6 @@
 # The switch, as a model
 
-`Switch.tla` describes the switch that moves a live decision from the legacy code to the service: per tenant and carrier, `legacy`, `shadow`, `canary`, `service`. TLC, the TLA+ model
+`Switch.tla` describes the switch that moves a live decision from the old method to the service: per tenant and carrier, `legacy`, `shadow`, `canary`, `service`. TLC, the TLA+ model
 checker, tries every order in which its steps can happen, within the bounds below. Tests cannot do that: the interesting moments lie between two transactions.
 
 ```
@@ -12,7 +12,7 @@ spec/check.sh --container        # without Java on the machine
 The script downloads TLC 1.7.4 once and checks its SHA-256. It fails unless the design holds **and** every broken variant is refuted for the stated reason. Each model leaves `reports/spec/NAME.json`,
 and `NAME.txt` with the counterexample when there is one; `all.json` is the summary. It needs `bash`, `curl` and Java, or Docker.
 
-## What is modelled
+## What is modeled
 
 - **What runs**: a version of the code (legacy source, evaluator, schema and prover together) and a rulebook. `Deploy` and `Publish` change them at any moment.
 - **The certificate**: the versions it names, and whether the answers were found equal. New code or a new rulebook makes it stale.
@@ -60,13 +60,13 @@ State counts are from a real run and are the same every time: each model has one
 | `CheckThenActTwoSteps` | The same, asked about steps instead of certificates | `OneStepAtATime` is false | Prove, Check, StepForward, BoundHolds, Check, StepBack, StepForward |
 | `HashesNotCompared` | The lock reads `equal` and does not compare the hashes | `StepIsCertified` is false | Prove, Deploy, Check, StepForward |
 | `RoutePinned` | The route is stored, and the answer worked out again | `QuoteIsKept` is false | Prove, Check, StepForward, BoundHolds, Check, StepForward, Ask, Arrive, Quote, Publish |
-| `StepBackForgets` | The step back moves only the lever | `BackMeansBack` is false | Prove, Check, StepForward, BoundHolds, Check, StepForward, Ask, Arrive, StepBack |
+| `StepBackForgets` | The step back moves only the switch | `BackMeansBack` is false | Prove, Check, StepForward, BoundHolds, Check, StepForward, Ask, Arrive, StepBack |
 | `LateAnswerStored` | An answer is stored whenever it arrives | `BackMeansBack` is false | Prove, Check, StepForward, BoundHolds, Check, StepForward, Ask, StepBack, Arrive |
 | `SessionNotChecked` | The bind does not ask who calls | `BoundByAPerson` is false | LegacyDecides, Quote, Bind |
 | `BindAgain` | A repeated bind is carried out | `BoundOnce` is false | LegacyDecides, Quote, Bind, Bind |
 | `NewDateOldAnswer` | A new date keeps the old answer | `DateIsAnswered` is false | LegacyDecides, ChangeDate |
 | `StepBackLockedToo` | The step back needs a certificate | `BackIsOpen` is false | Prove, Check, StepForward, Deploy |
-| `NoFallback` | The legacy code does not take over | `EveryoneIsDecided` is false | Prove, Check, StepForward, BoundHolds, Check, StepForward, Check, StepForward, Ask, Die |
+| `NoFallback` | The old method does not take over | `EveryoneIsDecided` is false | Prove, Check, StepForward, BoundHolds, Check, StepForward, Check, StepForward, Ask, Die |
 | `RulebookAfterTheSwitch` | None: the contract as written | `NobodysAnswerChanged` is false | Prove, Check, StepForward, BoundHolds, Check, StepForward, Publish, Ask, Arrive |
 
 A model that cannot fail proves nothing, and neither does one in which nothing happens. So the script also demands that `TwoOperators` takes every action, and two more models must reach a state worth reaching:
@@ -87,7 +87,7 @@ The model follows `docs/contracts.md`, section "Switch". Where the page is silen
 4. **Answers on their way.** "Decided again" must include the answer that was asked for before the step back and arrives after it (`LateAnswerStored`). The contract does not say so.
 5. **A quote and a new date.** "Issued quotes keep their answer" and "a changed `effective_on` always means a new decision" meet when a quoted application changes its date. The model lets the date win: the quote is withdrawn.
    After the bind, the date no longer changes here.
-6. **The rulebook id of a legacy answer.** The legacy code reads no rulebook. The model stores none; the contract does not say what belongs there.
+6. **The rulebook id of a legacy answer.** The old method reads no rulebook. The model stores none; the contract does not say what belongs there.
 7. **Old traffic and new code.** The contract does not say whether requests watched with an earlier evaluator still count. Here a new version of the code or of the rulebook starts the bound again.
 
 ## Where this lives in the code
@@ -102,7 +102,7 @@ The model follows `docs/contracts.md`, section "Switch". Where the page is silen
 | `BoundOnce` | Lock the application, then look for a policy; a repeated bind returns the first one | `Policies::Bind` |
 | `BoundByAPerson` | The check for a live session of a person sits in the one bind operation, not in the doors before it | `Policies::Bind` |
 | `BackIsOpen` | The step back reads no certificate and no bound, and calls no service | `Quoting::Switch.back!` |
-| `EveryoneIsDecided` | A time limit on every call; then the legacy code decides. No transaction is open during the call | `Quoting::Decisions`, `Quoting::AppetiteClient` |
+| `EveryoneIsDecided` | A time limit on every call; then the old method decides. No transaction is open during the call | `Quoting::Decisions`, `Quoting::AppetiteClient` |
 | `NobodysAnswerChanged` | The kept proof: rulebook and evaluator stored on the row of the switch and compared with every answer | `Quoting::Switch`, `Quoting::AppetiteClient` |
 
 The model checks the design. It does not read the Ruby code: that the two agree is the work of the tests next to that code.
@@ -113,8 +113,8 @@ In the model, `epoch` rises only with a step back. A counter that rises with eve
 
 - **The prover's correctness.** `Prove` always tells the truth. Whether it does is the subject of `prover/`.
 - **The statistics.** The bound is only true or false; the number of requests behind it is not here.
-- **The answers themselves.** A version either gives the same answers as the legacy code or it does not. Outcomes, fields and reasons do not appear, and an application that is refused simply stays decided.
+- **The answers themselves.** A version either gives the same answers as the old method or it does not. Outcomes, fields and reasons do not appear, and an application that is refused simply stays decided.
 - **The share of the canary.** In `canary`, either side may get any application. That covers every share.
-- **The carrier's time for a quote**, prices, expiry, licences, the confirmation of a bind, and the hash chain of the audit.
+- **The carrier's time for a quote**, prices, expiry, licenses, the confirmation of a bind, and the hash chain of the audit.
 - **A crash in the middle of a transaction**, which the database undoes, and a lost database.
 - **More than the bounds.** Two of everything finds the faults of two that meet. It is not a proof for a hundred.

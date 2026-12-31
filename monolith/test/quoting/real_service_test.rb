@@ -9,7 +9,7 @@ class RealServiceTest < ActiveSupport::TestCase
   LINES = %w[bop gl wc auto].freeze
 
   setup do
-    @agency = make_agency(licences: [])
+    @agency = make_agency(licenses: [])
     Rails.configuration.x.proof = @proof_before
     Quoting::Engines.legacy = Quoting::Engines.bound = nil
     @v01, @v02 = %w[v01 v02].map { |name| Digest::SHA256.file(Rails.root.join("../appetite/rulebooks/#{name}.json")).hexdigest }
