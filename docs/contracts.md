@@ -86,7 +86,7 @@ the service. The check and the step are one transaction. `spec/` holds the model
 - **Who may.** Only a person with the role `operator`, signed in at that moment, moves the switch, in either direction. Only a person with the role `rules_approver` approves a changed list. Whoever moves the switch to a changed
   rulebook is not the one approver of its list: it takes two people. An agent has no role. A refusal is in the audit.
 - **What is stored** with an application is the answer and the rulebook id, not the route. An answer of the old method is stored with the id of v01.
-- **After a step back**, applications without a quote are decided again by the old method. An answer of the service that was still on its way is thrown away.* Issued quotes keep their answer.
+- **After a step back**, everything that is still open is decided again by the old method: the current version of an application without a quote, that is not bound and whose policy can still start. An answer of the service that was still on its way is thrown away.* Issued quotes keep their answer.
 - **A changed `effective_on`** always means a new decision. A quote that was given for the old date is withdrawn.*
 - **What the traffic has to say** before a step forward from `shadow` on. Two questions with two counts, both per carrier, rulebook and evaluator hash, over all tenants. A new evaluator starts at zero.*
   - *Are its answers right?* The bound above, over the requests that the service answered, is at most 0.1%. A different answer counts for ever; nobody can set this count back, or the bound would be worth nothing. Else `bound_too_high`.
@@ -94,7 +94,7 @@ the service. The check and the step are one transaction. `spec/` holds the model
     answers, so a silence changes nobody's answer and is no reason to lock the switch for good.
   - The limit: a request without an answer is missing from the bound, and such requests may not be like the others.
 - **A decision is never turned away because of the switch.** If the switch moved during each of three tries, the old method decides while the switch is held.
-- **In the canary** the legacy answer wins a disagreement. In `service` the old method stands in when the service does not answer.
+- **In the canary** one application in ten asks the service. Where both agree, the service's answer and reason count; where they do not, the old method's. In `service` the old method stands in when the service does not answer.
 
 ## Settings
 

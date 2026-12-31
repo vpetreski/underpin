@@ -32,6 +32,9 @@ What a pack shows to the others lies in its `app/public`. Packwerk refuses every
 - **Locks are taken in one order:** application, switch, decision, quote. The audit entry comes last.
 - **A decision and a quote belong to a version of the application.** Every changed answer makes a new version; nothing has to be deleted.
 - **The shadow is a mark on the decision row.** The user's request writes that row anyway. A job finds the mark and asks the service.
+- **The comparison has workers of its own** (`config/queue.yml`). When the service hangs, they all wait for it; prices, policies and the outbox do not.
+- **A step back touches only what is still open**, so its time does not grow with the years. A request that waits longer than three seconds
+  for a row gets a 503 with `Retry-After` (in v1 the error `E503`), and nothing of it is stored.
 
 ## Log lines for the alarms
 
@@ -65,7 +68,9 @@ change. `ruby proof/certify.rb` writes it. A person with the role `rules_approve
 
 - The bound holds with 95% confidence if requests are independent and the rate is constant. It is about the requests that the service
   answered; those it did not answer are counted apart (`answered_in_a_row`), and they may not be like the others.
-- The 1,000 answers in a row are in the order in which they were counted, not in which they were asked. In `service` one silence ends the
-  asking for that application, so the carriers after it are not asked and their count does not notice.
+- The 1,000 answers in a row are in the order in which they were counted, not in which they were asked. After a
+  silence the carriers that come after it in the same application are not asked. In `canary` a job asks for them later, so their counts notice
+  as well. In `service` nobody asks for them again: the old method's answer stays, and their counts notice nothing. A step forward still needs a
+  service that answers at that moment.
 - The audit chain shows a changed or removed entry. Somebody who owns the table can cut off its end; only a head that was noted elsewhere shows that.
 - The carriers are functions in this process, with the manners of real ones. No network lies between.
