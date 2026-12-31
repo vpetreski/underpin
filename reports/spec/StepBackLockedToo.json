@@ -1,4 +1,4 @@
-{ "pass": true, "command": "spec/check.sh StepBackLockedToo", "at": "2026-12-31T20:40:40Z",
+{ "pass": true, "command": "spec/check.sh StepBackLockedToo", "at": "2026-12-31T22:43:37Z",
   "model": "StepBackLockedToo", "meaning": "a stale certificate blocks the way back",
   "expected": "Invariant BackIsOpen is violated.", "found": "Invariant BackIsOpen is violated.",
   "generated": 188, "distinct": 89, "depth": 5,

@@ -1,4 +1,4 @@
-{ "pass": true, "command": "spec/check.sh QuoteOutlivesTheService", "at": "2026-12-31T20:40:43Z",
+{ "pass": true, "command": "spec/check.sh QuoteOutlivesTheService", "at": "2026-12-31T22:43:39Z",
   "model": "QuoteOutlivesTheService", "meaning": "reachable: a quote of the service is bound after its route is back in legacy",
   "expected": "Invariant NoQuoteOutlivesTheService is violated.", "found": "Invariant NoQuoteOutlivesTheService is violated.",
   "generated": 13938, "distinct": 3698, "depth": 13,

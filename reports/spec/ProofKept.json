@@ -1,4 +1,4 @@
-{ "pass": true, "command": "spec/check.sh ProofKept", "at": "2026-12-31T20:39:57Z",
+{ "pass": true, "command": "spec/check.sh ProofKept", "at": "2026-12-31T22:43:17Z",
   "model": "ProofKept", "meaning": "with the proved versions kept next to the state, no answer changes but by a list that a person signed",
   "expected": "No error has been found.", "found": "No error has been found.",
   "generated": 3444497, "distinct": 500528, "depth": 34,

@@ -1,4 +1,4 @@
-{ "pass": true, "command": "spec/check.sh SessionNotChecked", "at": "2026-12-31T20:40:36Z",
+{ "pass": true, "command": "spec/check.sh SessionNotChecked", "at": "2026-12-31T22:43:35Z",
   "model": "SessionNotChecked", "meaning": "an agent binds",
   "expected": "Invariant BoundByAPerson is violated.", "found": "Invariant BoundByAPerson is violated.",
   "generated": 92, "distinct": 50, "depth": 4,

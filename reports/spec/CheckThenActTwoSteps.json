@@ -1,4 +1,4 @@
-{ "pass": true, "command": "spec/check.sh CheckThenActTwoSteps", "at": "2026-12-31T20:40:28Z",
+{ "pass": true, "command": "spec/check.sh CheckThenActTwoSteps", "at": "2026-12-31T22:43:31Z",
   "model": "CheckThenActTwoSteps", "meaning": "check and act apart: two steps in one",
   "expected": "Action property OneStepAtATime is violated.", "found": "Action property OneStepAtATime is violated.",
   "generated": 1233, "distinct": 395, "depth": 8,

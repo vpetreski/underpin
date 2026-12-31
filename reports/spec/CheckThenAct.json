@@ -1,4 +1,4 @@
-{ "pass": true, "command": "spec/check.sh CheckThenAct", "at": "2026-12-31T20:40:27Z",
+{ "pass": true, "command": "spec/check.sh CheckThenAct", "at": "2026-12-31T22:43:30Z",
   "model": "CheckThenAct", "meaning": "check and act apart: a step forward on a stale certificate",
   "expected": "Action property StepIsCertified is violated.", "found": "Action property StepIsCertified is violated.",
   "generated": 185, "distinct": 87, "depth": 5,

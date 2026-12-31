@@ -1,4 +1,4 @@
-{ "pass": true, "command": "spec/check.sh EvaluatorNotCompared", "at": "2026-12-31T20:40:41Z",
+{ "pass": true, "command": "spec/check.sh EvaluatorNotCompared", "at": "2026-12-31T22:43:37Z",
   "model": "EvaluatorNotCompared", "meaning": "a signed list of rules lets in code that is on no list",
   "expected": "Invariant OnlySignedChanges is violated.", "found": "Invariant OnlySignedChanges is violated.",
   "generated": 71914, "distinct": 14479, "depth": 17,

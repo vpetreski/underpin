@@ -1,4 +1,4 @@
-{ "pass": true, "command": "spec/check.sh FourRoutes", "at": "2026-12-31T20:39:45Z",
+{ "pass": true, "command": "spec/check.sh FourRoutes", "at": "2026-12-31T22:43:09Z",
   "model": "FourRoutes", "meaning": "two tenants and two carriers: a step on one route leaves the others alone",
   "expected": "No error has been found.", "found": "No error has been found.",
   "generated": 1570760, "distinct": 236008, "depth": 23,

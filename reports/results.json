@@ -40,6 +40,23 @@
       "silences_meanwhile": {}
     }
   },
+  "equal_before_switch": {
+    "pass": true,
+    "command": "./underpin prove",
+    "at": "2026-12-31T22:43:07Z",
+    "paths": [
+      29937,
+      21245
+    ],
+    "committed_certificates_are_current": true
+  },
+  "helm_on_kind": {
+    "pass": true,
+    "command": "./underpin infra",
+    "at": "2026-12-31T22:52:20Z",
+    "requests": 22848,
+    "failed": 0
+  },
   "inflight_after_step_back": {
     "pass": true,
     "command": "./underpin drill",
@@ -53,6 +70,11 @@
     "steps_open_at_the_client": 134,
     "left": 0
   },
+  "lambda_emulator": {
+    "pass": true,
+    "command": "./underpin test",
+    "at": "2026-12-31T22:42:25Z"
+  },
   "one_dollar_locks_the_switch": {
     "pass": true,
     "command": "./underpin break",
@@ -60,6 +82,19 @@
     "payroll": 750000,
     "before": "accept",
     "after": "refer"
+  },
+  "planted_rules_caught": {
+    "pass": true,
+    "command": "./underpin test",
+    "at": "2026-12-31T22:42:25Z",
+    "harmful_mutations": 57
+  },
+  "quirk_fixes_scoped": {
+    "pass": true,
+    "command": "./underpin prove",
+    "at": "2026-12-31T22:43:07Z",
+    "rulebooks": 12,
+    "regions": 726
   },
   "shadow_bound": {
     "pass": true,
@@ -175,5 +210,61 @@
     "at": "2026-12-31T21:07:25Z",
     "asked_for_another_agency": 496,
     "rows": 288143
+  },
+  "terraform_tests": {
+    "pass": true,
+    "command": "./underpin infra",
+    "at": "2026-12-31T22:52:20Z",
+    "tests": 13,
+    "planted_mistakes_caught": 37
+  },
+  "tests": {
+    "pass": true,
+    "command": "./underpin test",
+    "at": "2026-12-31T22:42:25Z",
+    "suites": {
+      "monolith": {
+        "pass": true,
+        "seconds": 37
+      },
+      "appetite": {
+        "pass": true,
+        "seconds": 8
+      },
+      "prover": {
+        "pass": true,
+        "seconds": 10
+      },
+      "proof": {
+        "pass": true,
+        "seconds": 10
+      },
+      "system": {
+        "pass": true,
+        "seconds": 3
+      },
+      "lambda": {
+        "pass": true,
+        "seconds": 5
+      },
+      "agents": {
+        "pass": true,
+        "seconds": 25
+      }
+    }
+  },
+  "tla_broken_variants_fail": {
+    "pass": true,
+    "command": "./underpin prove",
+    "at": "2026-12-31T22:43:45Z",
+    "models": 14
+  },
+  "tla_model": {
+    "pass": true,
+    "command": "./underpin prove",
+    "at": "2026-12-31T22:43:45Z",
+    "models": 5,
+    "worth_reaching": 2,
+    "states": 9751825
   }
 }

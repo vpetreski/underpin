@@ -1,4 +1,4 @@
-{ "pass": true, "command": "spec/check.sh SecondClimb", "at": "2026-12-31T20:40:45Z",
+{ "pass": true, "command": "spec/check.sh SecondClimb", "at": "2026-12-31T22:43:39Z",
   "model": "SecondClimb", "meaning": "reachable: a route goes back and reaches service again",
   "expected": "Invariant NoSecondClimb is violated.", "found": "Invariant NoSecondClimb is violated.",
   "generated": 7864, "distinct": 2225, "depth": 12,

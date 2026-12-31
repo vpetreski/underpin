@@ -1,4 +1,4 @@
-{ "pass": true, "command": "spec/check.sh RulebookAfterTheSwitch", "at": "2026-12-31T20:40:43Z",
+{ "pass": true, "command": "spec/check.sh RulebookAfterTheSwitch", "at": "2026-12-31T22:43:38Z",
   "model": "RulebookAfterTheSwitch", "meaning": "the contract as written: after the switch, a rulebook goes live without a proof",
   "expected": "Invariant NobodysAnswerChanged is violated.", "found": "Invariant NobodysAnswerChanged is violated.",
   "generated": 2594, "distinct": 779, "depth": 10,
