@@ -9,5 +9,7 @@ RUN bundle install --jobs 4 --retry 3 && rm -rf /usr/local/bundle/cache
 COPY . /app
 RUN mkdir -p tmp log && chown -R app:app tmp log
 USER app
+# `rails server` listens on 3000 unless it finds a port here; it does not read the one in config/puma.rb.
+ENV PORT=7501
 EXPOSE 7501
 CMD ["bin/rails", "server", "-b", "0.0.0.0"]
