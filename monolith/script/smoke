@@ -1,0 +1,105 @@
+# frozen_string_literal: true
+
+# The program as it runs: Puma, Solid Queue and the switch commands as processes of their own, in production mode, over HTTP.
+# The tests replace the job queue; this does not. Runs inside the container of script/test.
+
+require "bundler/setup"
+require "date"
+require "digest"
+require "json"
+require "net/http"
+require "openssl"
+require "fileutils"
+require "securerandom"
+
+PORT = "7501"
+APPETITE = "http://127.0.0.1:7510"
+
+def step(text) = puts("smoke: #{text}")
+def fail!(text) = abort("smoke: FAILED: #{text}\n#{Dir["tmp/smoke-*.log"].map { |log| "== #{log}\n#{File.read(log).lines.last(25).join}" }.join}")
+
+def eventually(what, seconds = 30)
+  finish = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
+  loop do
+    found = yield
+    return found if found
+    fail!("#{what} did not happen in #{seconds} s") if Process.clock_gettime(Process::CLOCK_MONOTONIC) > finish
+
+    sleep 0.2
+  end
+end
+
+def ask(method, path, headers = {}, body = nil)
+  request = Net::HTTP.const_get(method).new(path, { "Host" => "localhost" }.merge(headers))
+  request.body = body
+  Net::HTTP.start("127.0.0.1", Integer(PORT)) { |http| http.request(request) }
+end
+
+# The copy of the whole repository that script/check made, with the certificate that is committed there.
+ROOT = File.expand_path("../..", __dir__)
+
+ENV.update("RAILS_ENV" => "production", "ASSUME_SSL" => "0", "SECRET_KEY_BASE" => SecureRandom.hex(64), "APPETITE_URL" => APPETITE,
+           "TOKEN_SIGNING_KEY" => OpenSSL::PKey::EC.generate("prime256v1").to_pem, "PORT" => PORT)
+
+seeded = IO.popen({ "DATABASE_USER" => "underpin_owner", "DATABASE_PASSWORD" => ENV.fetch("OWNER_PASSWORD") }, ["bin/rails", "db:seed"], &:read)
+harbor = JSON.parse(seeded.lines.find { |line| line.include?('"harbor"') } || fail!("no seeds: #{seeded}"))
+children = { web: ["bin/rails", "server", "-b", "127.0.0.1"], jobs: ["bin/jobs"], appetite: ["puma", "-b", "tcp://127.0.0.1:7510", "-t", "2:4", "#{ROOT}/appetite/config.ru"] }.map { |name, command| spawn(*command, out: "tmp/smoke-#{name}.log", err: %i[child out]) }
+at_exit { children.each { |pid| Process.kill("TERM", pid) } }
+eventually("the server") { ask("Get", "/up").code == "200" rescue false }
+eventually("the appetite service") { Net::HTTP.get_response(URI("#{APPETITE}/readyz")).code == "200" rescue false }
+step "Puma, Solid Queue and the real appetite service are up"
+
+cookie = nil
+browser = lambda do |method, path, headers = {}, body = nil|
+  answer = ask(method, path, { "Cookie" => cookie.to_s, "Content-Type" => "application/x-www-form-urlencoded" }.merge(headers), body)
+  cookie = answer["Set-Cookie"].to_s[/_underpin=[^;]+/] || cookie
+  answer
+end
+page = browser.("Get", "/sign_in")
+form = URI.encode_www_form(agency: "harbor", email: harbor["email"], password: harbor["password"], authenticity_token: page.body[/name="authenticity_token" value="([^"]+)"/, 1])
+signed_in = browser.("Post", "/sign_in", {}, form)
+fail!("sign-in answered #{signed_in.code}") unless signed_in.code == "302"
+csrf = browser.("Get", "/").body[/name="csrf-token" content="([^"]+)"/, 1]
+person = JSON.parse(browser.("Post", "/session/token", { "X-CSRF-Token" => csrf }, "audience=v2&agent=quoting-agent").body).fetch("access_token")
+
+exchange = Net::HTTP::Post.new("/oauth/token")
+exchange.basic_auth("quoting-agent", harbor["agent_secret"])
+exchange.set_form_data(grant_type: "urn:ietf:params:oauth:grant-type:token-exchange", subject_token: person, audience: "underpin:v2",
+                       subject_token_type: "urn:ietf:params:oauth:token-type:access_token", scope: "applications:write quotes:run quotes:read")
+agent = JSON.parse(Net::HTTP.start("127.0.0.1", Integer(PORT)) { |http| http.request(exchange) }.body).fetch("access_token")
+step "a person signed in and the agent exchanged a token"
+
+v2 = lambda do |method, path, token, body = nil|
+  answer = ask(method, "/api/v2/#{path}", { "Authorization" => "Bearer #{token}", "Content-Type" => "application/json", "Idempotency-Key" => SecureRandom.uuid }, body && JSON.generate(body))
+  [answer.code, JSON.parse(answer.body)]
+end
+switch = ->(*words) { IO.popen(["bin/rails", "switch:#{words.first}[#{words.drop(1).join(",")}]"], &:read).lines.map { |line| JSON.parse(line) } }
+moved = switch.("forward", "harbor", "dunmarrow", "legacy")
+fail!("the switch did not move: #{moved}") unless moved.first&.fetch("state") == "shadow"
+step "the switch moved to shadow with a proof"
+
+restaurant = { business_name: "Bea's Bistro", state: "NY", class_code: "2022-722511", kind: "new_business", effective_on: (Date.today + 30).iso8601, revenue: 800_000,
+               payroll: 200_000, employees: 9, founded_on: "2015-04-01", owned_since: "2015-04-01", loss_count_3y: 0, loss_total_3y: 0, building_cover: false, liquor_pct: 20 }
+quoted = %w[bop gl].to_h do |line|
+  id = v2.("Post", "applications", agent, restaurant.merge(line:)).last.fetch("id")
+  code, body = v2.("Post", "applications/#{id}/quotes", agent, {})
+  fail!("asking for quotes answered #{code}: #{body}") unless code == "202"
+  [line, id]
+end
+quote = eventually("a quote") { v2.("Get", "applications/#{quoted["bop"]}/quotes", person).last.fetch("quotes").find { |row| row["status"] == "bindable" } }
+step "Solid Queue brought a quote from #{quote["carrier"]}, #{quote["premium"]} dollars"
+
+code, refused = v2.("Post", "quotes/#{quote["id"]}/bind", agent, { confirmation: "x" })
+fail!("the agent's bind answered #{code} #{refused}") unless [code, refused["code"]] == ["403", "agent_cannot_bind"]
+confirmation = JSON.parse(browser.("Get", "/quotes/#{quote["id"]}/confirmation.json").body).fetch("confirmation")
+code, policy = v2.("Post", "quotes/#{quote["id"]}/bind", person, { confirmation: })
+fail!("bind answered #{code} #{policy}") unless code == "201"
+eventually("the policy") { v2.("Get", "policies/#{policy["id"]}", person).last["status"] == "issued" }
+step "the agent was refused, the person bound, the policy was issued"
+
+seen = eventually("a comparison", 45) { switch.("status", "harbor").find { |row| row["carrier"] == "dunmarrow" && row["requests"] >= 2 } }
+fail!("mismatches: #{seen}") unless seen["mismatches"].zero?
+back = switch.("back", "harbor", "dunmarrow", "shadow").first
+fail!("the step back: #{back}") unless back&.fetch("state") == "legacy"
+step "the shadow compared #{seen["requests"]} requests, then one step back"
+puts "smoke: ok"

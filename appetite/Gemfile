@@ -1,0 +1,11 @@
+source "https://rubygems.org"
+
+ruby "~> 4.1.0"
+
+gem "aws_lambda_ric", "3.2.1"
+gem "puma", "8.2.1"
+
+group :test do
+  gem "minitest", "~> 6.1"
+  gem "rack", "~> 3.2"
+end

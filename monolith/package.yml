@@ -1,0 +1,7 @@
+enforce_dependencies: true
+dependencies:
+  - packs/access
+  - packs/appetite
+  - packs/intake
+  - packs/quoting
+  - packs/policies

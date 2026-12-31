@@ -1,0 +1,6 @@
+{ "pass": true, "command": "spec/check.sh QuoteOutlivesTheService", "at": "2026-12-31T16:34:35Z",
+  "model": "QuoteOutlivesTheService", "meaning": "reachable: a quote of the service is bound after its route is back in legacy",
+  "expected": "Invariant NoQuoteOutlivesTheService is violated.", "found": "Invariant NoQuoteOutlivesTheService is violated.",
+  "generated": 13938, "distinct": 3698, "depth": 13,
+  "actions": { "Init": 2, "Deploy": 977, "Publish": 977, "Prove": 1261, "BoundHolds": 878, "BoundBreaks": 981, "Die": 1468, "Revive": 935, "Check": 372, "StepForward": 267, "LetGo": 1021, "StepBack": 1583, "LegacyDecides": 1266, "Ask": 105, "GiveUp": 187, "Arrive": 542, "ChangeDate": 0, "Quote": 733, "Bind": 450 },
+  "counterexample": ["Prove", "Check", "StepForward", "BoundHolds", "Check", "StepForward", "Ask", "Arrive", "Quote", "StepBack", "StepBack", "Bind"] }

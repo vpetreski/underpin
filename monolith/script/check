@@ -1,0 +1,23 @@
+#!/bin/sh
+# Runs inside the container of script/test.
+set -eu
+# The image is read-only for this user, as in production, so the work is done in a copy.
+cp -R /app /tmp/work
+cd /tmp/work/monolith
+
+DATABASE_USER=underpin_owner DATABASE_PASSWORD="$OWNER_PASSWORD" RAILS_ENV=test bin/rails db:migrate >tmp/migrate.log 2>&1 || { cat tmp/migrate.log; exit 1; }
+[ "${1:-}" != smoke ] || exec ruby script/smoke
+[ -z "$BREAK" ] || exec ruby script/break
+[ $# -eq 0 ] || exec bin/rails test "$@"
+
+# The checks do not need each other, so they run beside each other.
+bundle exec packwerk validate >tmp/packwerk.log 2>&1 && bundle exec packwerk check >>tmp/packwerk.log 2>&1 & packwerk=$!
+bundle exec rubocop >tmp/rubocop.log 2>&1 & rubocop=$!
+bundle exec brakeman --quiet --no-pager --exit-on-warn >tmp/brakeman.log 2>&1 & brakeman=$!
+failed=0
+bin/rails test || failed=1
+ruby script/smoke || failed=1
+for check in packwerk rubocop brakeman; do
+  eval "wait \$$check" && echo "$check: ok" || { cat "tmp/$check.log"; echo "$check: FAILED"; failed=1; }
+done
+exit $failed

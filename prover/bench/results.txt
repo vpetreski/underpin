@@ -1,0 +1,10 @@
+ruby 4.1.0 arm64-darwin27, one run each, written by `rake bench`
+
+trace, legacy style                   2.55 s  16462 paths, each run twice, 288864 replays
+the same, isolated process            7.27 s  16462 paths
+trace, rewritten                     20.26 s  122211 paths
+three diagrams                        0.38 s  39, 39 and 39 nodes
+compare, no mistake                   0.00 s  equal: true, same root: true
+compare, one wrong boundary           0.00 s  equal: false, 1 region(s)
+  first applicant it hurts: {carrier: :c5, line: :bop, state: :CA, class_code: [2022, "440001"], building_cover: false, sprinklered: false, revenue: 4999001, losses: 0, years_in_business: 0, years_owned: 0}
+100 readings of the bound             0.00 s  100,000 requests

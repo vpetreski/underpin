@@ -1,0 +1,123 @@
+# frozen_string_literal: true
+
+# Takes one control away at a time, in a copy, and runs the tests that should notice. A control that can go without a red
+# test is not a control. Run it with BREAK=1 script/test, or BREAK=wall for the ones whose name contains "wall".
+
+require "bundler/setup"
+require "etc"
+require "fileutils"
+require "open3"
+require "pg"
+
+ACCESS = "packs/access/app/public/access"
+QUOTING = "packs/quoting/app"
+POLICIES = "packs/policies/app/public/policies"
+
+# name => [file, what stands there, what stands there afterwards, tests]
+BREAKS = {
+  "wall: the tenant stays on the connection" => ["#{ACCESS}/tenancy.rb", "$1, true)", "$1, false)", "test/access/tenant_wall_test.rb"],
+  "wall: the query cache remembers" => ["#{ACCESS}/tenancy.rb", /nil\n(?=.*\n.*clear_query_cache).*\n.*clear_query_cache/, "nil", "test/access/tenant_wall_test.rb"],
+  "wall: a second tenant in one transaction" => ["#{ACCESS}/tenancy.rb", "if current != tenant_id", "if false", "test/access/tenant_wall_test.rb"],
+  "bind: agents are not refused" => ["#{POLICIES}/bind.rb", "if actor.agent?", "if false", "test/policies/bind_test.rb test/doors/agent_at_every_door_test.rb"],
+  "bind: the scope is not asked for" => ["#{POLICIES}/bind.rb", "actor.allow!(Access::Actor::BIND)", "", "test/policies/bind_test.rb"],
+  "bind: the session is not looked at again" => ["#{POLICIES}/bind.rb", "unless Access::Sessions.live?(actor)", "if false", "test/policies/bind_test.rb"],
+  "bind: no confirmation" => ["#{POLICIES}/bind.rb", "Confirmation.check!(confirmation, actor, quote)", "", "test/policies/bind_test.rb test/doors/agent_at_every_door_test.rb"],
+  "bind: the confirmation is not compared with the quote" => ["#{POLICIES}/confirmation.rb", "unless seen == facts(actor, quote)", "if false", "test/policies/bind_test.rb"],
+  "bind: two at once are not in line" => ["#{POLICIES}/bind.rb", "Applications.hold(", "Applications.get(", "test/policies/bind_test.rb"],
+  "bind: an outdated quote" => ["#{POLICIES}/bind.rb", "unless quote.application_version == application.version", "if false", "test/policies/bind_test.rb"],
+  "authority: nobody checks before a bind" => ["#{POLICIES}/bind.rb", /Access::Authority\.bind!.*$/, "", "test/policies/bind_test.rb"],
+  "authority: nobody checks before a quote" => ["#{QUOTING}/public/quoting/quotes.rb", /Access::Authority\.licensed!.*$/, "", "test/quoting/carriers_test.rb"],
+  "key: every request is the first" => ["#{ACCESS}/idempotency.rb", "unless first", "if false", "test/access/idempotency_test.rb test/doors/v2_test.rb"],
+  "key: used for another request" => ["#{ACCESS}/idempotency.rb", "unless row.fingerprint == fingerprint", "if false", "test/access/idempotency_test.rb"],
+  "token: any audience" => ["#{ACCESS}/tokens.rb", "verify_aud: true", "verify_aud: false", "test/access/token_exchange_test.rb"],
+  "token: the right to bind through the exchange" => ["#{ACCESS}/token_exchange.rb", "agent.scopes & Actor::AGENT_SCOPES", "agent.scopes", "test/access/token_exchange_test.rb"],
+  "token: any agent" => ["#{ACCESS}/token_exchange.rb", 'unless claims.dig("may_act", "sub") == agent.client_id', "if false", "test/access/token_exchange_test.rb"],
+  "audit: writers are not in line" => ["#{ACCESS}/audit.rb", "pg_advisory_xact_lock(hashtextextended('audit:' || $1, 0))::text", "$1::text", "test/access/audit_test.rb"],
+  "audit: the chain is not checked" => ["#{ACCESS}/audit.rb", "return Report.new(false, seq + 1, seq, head) unless linked", "", "test/access/audit_test.rb"],
+  "outbox: an event is handed over again and again" => ["#{ACCESS}/outbox.rb", "update_all(published_at: Time.current)", "to_a", "test/access/outbox_test.rb"],
+  "switch: hashes are not compared" => ["#{QUOTING}/services/quoting/certificate.rb", "found[name] && found[name] == @claims[name]", "true", "test/quoting/switch_test.rb"],
+  "switch: the bound is not checked" => ["#{QUOTING}/public/quoting/switch.rb", /check_bound!\(carrier, certificate\) unless.*$/, "", "test/quoting/switch_test.rb"],
+  "proof: one file is not on the list" => ["config/proof.yml", "    - proof/schema.rb\n", "", "test/quoting/real_service_test.rb"],
+  "rules: nobody has to approve, with the real certificates" => ["#{QUOTING}/public/quoting/switch.rb", "unless certificate.equal? || approved_by", "if false", "test/quoting/real_service_test.rb"],
+  "rules: nobody has to approve" => ["#{QUOTING}/public/quoting/switch.rb", "unless certificate.equal? || approved_by", "if false", "test/quoting/rule_changes_test.rb"],
+  "rules: the proof of another change" => ["#{QUOTING}/public/quoting/switch.rb", "unless certificate.before == from && certificate.rulebook == to", "if false", "test/quoting/rule_changes_test.rb"],
+  "rules: an old answer under a new name" => ["#{QUOTING}/public/quoting/decisions.rb", "answer ? plan.rulebook : Rulebook.legacy_id", "plan.rulebook", "test/quoting/rule_changes_test.rb"],
+  "switch: two operators" => ["#{QUOTING}/public/quoting/switch.rb", "unless row.state == from.to_s", "if false", "test/quoting/switch_test.rb"],
+  "switch: a new evaluator inherits the evidence" => ["#{QUOTING}/models/quoting/shadow_tally.rb", "rulebook:, evaluator_source:).pick", "rulebook:).pick", "test/quoting/switch_test.rb"],
+  "date: a quote for the old date looks good" => ["#{QUOTING}/public/quoting/quotes.rb", '? "withdrawn" : row.status', "? row.status : row.status", "test/quoting/carriers_test.rb"],
+  "step back: decisions stay" => ["#{QUOTING}/public/quoting/switch.rb", /DecisionRow\.current\.where\(carrier:, quoted_at: nil\).*$/, "", "test/quoting/step_back_test.rb"],
+  "step back: quoted ones are taken back too" => ["#{QUOTING}/public/quoting/switch.rb", "where(carrier:, quoted_at: nil)", "where(carrier:)", "test/quoting/step_back_test.rb"],
+  "step back: an answer on its way is stored" => ["#{QUOTING}/public/quoting/decisions.rb", ".pick(:version) == plan.switch_version", ".then { true }", "test/quoting/step_back_test.rb"],
+  "step back: a price on its way becomes a quote" => ["#{QUOTING}/services/quoting/record_carrier_answer.rb", "DecisionRow.current.lock", "DecisionRow.order(:id).lock", "test/quoting/step_back_test.rb"],
+  "date: a change makes no new version" => ["packs/intake/app/public/intake/applications.rb", "row.version += 1 if changed.any?", "", "test/quoting/step_back_test.rb test/intake/applications_test.rb"],
+  "shadow: the user waits for the service" => ["#{QUOTING}/public/quoting/decisions.rb", 'asks = plan.state == "service"', 'asks = plan.state != "legacy"', "test/quoting/shadow_test.rb"],
+  "shadow: a timeout is not counted" => ["#{QUOTING}/services/quoting/compared.rb", "mismatch: !equal_answers?", "mismatch: !failed? && !equal_answers?", "test/quoting/shadow_test.rb"],
+  "service: a timeout reaches the user" => ["#{QUOTING}/services/quoting/appetite_client.rb", "IOError, Timeout::Error,", "IOError,", "test/quoting/dead_service_test.rb"],
+  "service: six carriers wait six times" => ["#{QUOTING}/public/quoting/decisions.rb", "service_down ||= compared&.failed?", "", "test/quoting/dead_service_test.rb"],
+  "service: another evaluator is believed" => ["#{QUOTING}/services/quoting/appetite_client.rb", /raise Failed, "another evaluator.*$/, "", "test/quoting/shadow_test.rb"],
+  "carrier: the second answer is a second event" => ["#{QUOTING}/services/quoting/record_carrier_answer.rb", "quote.version >= answer.revision", "false", "test/quoting/carriers_test.rb"],
+  "packs: one reaches into another" => ["packs/policies/app/public/policies/register.rb", "actor.allow!(\"policies:read\")\n      Access::Tenancy.within(actor.tenant_id) do",
+                                       "Quoting::QuoteRow\n      Access::Tenancy.within(actor.tenant_id) do", "packwerk"],
+  "v1: money looks modern" => ["app/controllers/api/v1/base_controller.rb", '}.00"', '}"', "test/doors/v1_frozen_test.rb"]
+}.freeze
+
+# These are made in the database, so they come one after another.
+IN_DATABASE = {
+  "wall: the owner is not behind it" => ["alter table applications no force row level security", "alter table applications force row level security"],
+  "wall: a table without it" => ["alter table quotes disable row level security", "alter table quotes enable row level security"]
+}.freeze
+
+def tests(dir, files)
+  if files == "packwerk"
+    output, status = Open3.capture2e("bundle", "exec", "packwerk", "check", chdir: dir)
+    return [status.success?, output[/\d+ offenses? detected/], output]
+  end
+
+  output, status = Open3.capture2e({ "TEST_WORKERS" => "2" }, "bin/rails", "test", *files.split, chdir: dir)
+  counted = output[/\d+ runs, .*$/]
+  [status.success?, counted, output]
+end
+
+def report(name, passed, counted, output)
+  # Tests that could not start say nothing about the control.
+  noticed = !passed && !counted.nil?
+  puts format("%-8s %-58s %s", noticed ? "noticed" : "MISSED", name, counted || output.lines.last(8).join)
+  noticed
+end
+
+wanted = ->(name) { ["1", "all"].include?(ENV["BREAK"]) || name.include?(ENV.fetch("BREAK")) }
+queue = Queue.new
+BREAKS.select { |name, _| wanted.(name) }.each { |item| queue << item }
+queue.close
+results = Queue.new
+
+Array.new([Etc.nprocessors / 2, 6].min) do
+  Thread.new do
+    while (name, (file, before, after, files) = queue.pop)
+      root = "/tmp/break-#{name.hash.abs}"
+      dir = "#{root}/monolith"
+      FileUtils.mkdir_p(dir)
+      FileUtils.cp_r(%w[../appetite ../prover ../proof ../reports], root) # the tests with the real parts look for them there
+      FileUtils.cp_r(Dir["*", ".rubocop.yml"], dir)
+      text = File.read("#{dir}/#{file}")
+      # Exactly one place. A break that no longer fits the code is an error, not a pass.
+      raise "#{name}: found #{text.scan(before).size} times in #{file}" unless text.scan(before).size == 1
+
+      File.write("#{dir}/#{file}", text.sub(before) { after })
+      results << report(name, *tests(dir, files))
+      FileUtils.rm_rf(root)
+    end
+  end
+end.each(&:join)
+
+owner = PG.connect(host: ENV.fetch("DATABASE_HOST"), dbname: "underpin", user: "underpin_owner", password: ENV.fetch("OWNER_PASSWORD"))
+IN_DATABASE.select { |name, _| wanted.(name) }.each do |name, (breaking, mending)|
+  owner.exec(breaking)
+  results << report(name, *tests(".", "test/access/tenant_wall_test.rb"))
+ensure
+  owner.exec(mending)
+end
+
+all = Array.new(results.size) { results.pop }
+puts "#{all.count(true)} of #{all.size} noticed"
+exit(all.any? && all.all?)

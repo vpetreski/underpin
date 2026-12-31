@@ -1,0 +1,10 @@
+include:
+  - "**/*.rb"
+exclude:
+  - "{bin,node_modules,script,tmp,vendor,test}/**/*"
+package_paths:
+  - packs/*
+  - .
+require:
+  - packwerk-extensions
+cache: false

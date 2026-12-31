@@ -1,0 +1,7 @@
+<h1>Applications</h1>
+<div class="scroll"><table>
+  <tr><th>Business</th><th>Line</th><th>State</th><th>Starts</th></tr>
+  <% @applications.each do |application| %>
+    <tr><td><%= link_to application.business_name, application_path(application.id) %></td><td><%= application.line.upcase %></td><td><%= application.state %></td><td><%= application.effective_on %></td></tr>
+  <% end %>
+</table></div>

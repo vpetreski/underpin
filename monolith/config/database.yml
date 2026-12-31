@@ -1,0 +1,24 @@
+# Two roles. The owner runs the migrations. The application role owns nothing and cannot step around row-level security.
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  host: <%= ENV.fetch("DATABASE_HOST", "127.0.0.1") %>
+  port: <%= ENV.fetch("DATABASE_PORT", 7500) %>
+  username: <%= ENV.fetch("DATABASE_USER", "underpin_app") %>
+  password: <%= ENV["DATABASE_PASSWORD"] %>
+  pool: <%= ENV.fetch("DATABASE_POOL", 8) %>
+  connect_timeout: 3
+  variables:
+    statement_timeout: 5000
+    lock_timeout: 3000
+
+<% %w[development test production].each do |env| %>
+<%= env %>:
+  primary:
+    <<: *default
+    database: underpin
+  queue:
+    <<: *default
+    database: underpin_queue
+    migrations_paths: db/queue_migrate
+<% end %>

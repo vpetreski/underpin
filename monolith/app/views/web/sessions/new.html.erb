@@ -1,0 +1,8 @@
+<h1>Sign in</h1>
+<% if local_assigns[:failed] %><p class="refused">Agency, address or password is wrong.</p><% end %>
+<%= form_with url: sign_in_path do |form| %>
+  <label>Agency <%= form.text_field :agency, required: true %></label>
+  <label>Email <%= form.email_field :email, required: true, autocomplete: "username" %></label>
+  <label>Password <%= form.password_field :password, required: true, autocomplete: "current-password" %></label>
+  <%= form.button "Sign in" %>
+<% end %>

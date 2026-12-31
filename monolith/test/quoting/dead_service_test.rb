@@ -1,0 +1,66 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# The service answers for real now, and then it does not.
+class DeadServiceTest < ActiveSupport::TestCase
+  setup do
+    @agency = make_agency
+    start_service.rules = ->(_facts) { { outcome: :refer, field: nil, reason: :from_the_service } }
+  end
+
+  test "in service the service answers, and the legacy code stands in when it is gone" do
+    switch_to(@agency, :larkmoor, :service)
+    assert_equal :from_the_service, decide.fetch("larkmoor").answer.reason
+    before = tally
+    %i[breaks hangs babbles].each { |mode| (service.mode = mode) && assert_equal(:within_appetite, decide.fetch("larkmoor").answer.reason) }
+    service.stop
+    assert_equal :within_appetite, decide.fetch("larkmoor").answer.reason
+    assert_equal({ requests: before[:requests] + 4, mismatches: before[:mismatches] + 4 }, tally)
+  end
+
+  test "an evaluator that was not proved is not believed in service either, and the stand-in answer carries the old rulebook" do
+    switch_to(@agency, :larkmoor, :service)
+    before = tally
+    service.evaluator_source = "f" * 64
+    decision = decide.fetch("larkmoor")
+    assert_equal [:within_appetite, Quoting::Rulebook.legacy_id], [decision.answer.reason, decision.rulebook]
+    assert_equal before.transform_values(&:succ), tally
+  end
+
+  test "six carriers wait for a hanging service once, not six times" do
+    Appetite::Fields::CARRIERS.each { |carrier| switch_to(@agency, carrier, :service) }
+    service.mode = :hangs
+    application = make_application(@agency)
+    took = seconds { assert_equal 6, decide(application, Appetite::Fields::CARRIERS).size }
+    assert_operator took, :<, 1.2
+  end
+
+  test "no transaction is open while the service is asked" do
+    switch_to(@agency, :larkmoor, :service)
+    client = Quoting::Engines.service
+    assert_raises(Access::Tenancy::StillOpen) { within(@agency) { client.decide(rulebook:, facts: {}) } }
+  end
+
+  test "in the canary a tenth asks the service, always the same applications, and the legacy answer wins a disagreement" do
+    switch_to(@agency, :larkmoor, :canary)
+    before = service.calls
+    applications = 40.times.map { make_application(@agency) }
+    answers = applications.map { |application| decide(application).fetch("larkmoor").answer.reason }
+    chosen = applications.count { |application| Quoting::Decisions.send(:canary?, application.id) }
+    assert_equal [:within_appetite], answers.uniq
+    assert_equal chosen, service.calls - before
+    assert_equal 40 - chosen, within(@agency) { Quoting::DecisionRow.where(comparison: "waiting").count }
+    assert_includes 5..15, (1..10_000).count { |id| Quoting::Decisions.send(:canary?, id) } / 100
+  end
+
+  test "a policy that would start in the past needs a new date first" do
+    application = make_application(@agency, effective_on: 3.days.from_now.to_date.iso8601)
+    travel(4.days) { assert_refused(:effective_date_passed) { decide(application) } }
+  end
+
+  private
+
+  def decide(application = make_application(@agency), carriers = ["larkmoor"]) = Quoting::Decisions.ensure(@agency.id, application.id, carriers:)
+  def tally = within(@agency) { Quoting::ShadowTally.read(carrier: "larkmoor", rulebook:, evaluator_source: "e" * 64) }
+end
