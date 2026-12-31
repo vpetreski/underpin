@@ -167,8 +167,19 @@ def report(name, passed, counted, output)
 end
 
 wanted = ->(name) { ["1", "all"].include?(ENV["BREAK"]) || name.include?(ENV.fetch("BREAK")) }
+breaks = [*BREAKS, *IN_DATABASE].select { |name, _| wanted.(name) }
+# A test that is red already would notice everything. So all of them run first with nothing taken away.
+borders, rails = breaks.flat_map { |_, how| how.last.split }.uniq.partition { |test| test == "packwerk" }
+[borders, rails].reject(&:empty?).each do |some|
+  database("unbroken") do
+    passed, counted, output = tests(".", some.join(" "), "unbroken")
+    abort("red with nothing taken away, so nothing is said about the controls:\n#{output}") unless passed && counted
+  end
+end
+puts "all tests are green with nothing taken away"
+
 queue = Queue.new
-[*BREAKS, *IN_DATABASE].select { |name, _| wanted.(name) }.each_with_index { |(name, how), number| queue << [name, how, "break_#{number}"] }
+breaks.each_with_index { |(name, how), number| queue << [name, how, "break_#{number}"] }
 queue.close
 results = Queue.new
 
