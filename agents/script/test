@@ -1,0 +1,48 @@
+#!/bin/sh
+# The agents' server against the real monolith, its jobs and PostgreSQL, in containers, with nothing left behind. Needs Docker only.
+#   script/test             everything
+#   script/test -n /bind/   some of the tests, by name
+#   BREAK=1 script/test     takes each control away once, see script/break
+set -eu
+cd "$(dirname "$0")/../.."
+
+name=underpin-agents-$$
+clean() {
+  docker rm -f -v "$name-test" "$name-web" "$name-jobs" "$name-db" >/dev/null 2>&1 || true
+  docker network rm "$name" >/dev/null 2>&1 || true
+}
+trap clean EXIT INT TERM
+
+docker build --quiet -t underpin-agents-monolith -f monolith/Dockerfile . >/dev/null & monolith=$!
+docker build --quiet --build-arg WITHOUT= -t underpin-agents-test -f agents/Dockerfile . >/dev/null
+wait $monolith
+
+docker network create "$name" >/dev/null
+owner=$(openssl rand -hex 16)
+app=$(openssl rand -hex 16)
+secret=$(openssl rand -hex 24)
+key=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256)
+docker run -d --name "$name-db" --network "$name" --tmpfs /var/lib/postgresql -e POSTGRES_PASSWORD="$(openssl rand -hex 16)" postgres:18.7-trixie -c fsync=off >/dev/null
+# The image starts PostgreSQL once to set it up and then again; only the second one listens on the network.
+until docker exec "$name-db" pg_isready -q -h 127.0.0.1 -U postgres; do sleep 0.2; done
+docker exec -i "$name-db" psql -q -U postgres -v ON_ERROR_STOP=1 -v owner_password="$owner" -v app_password="$app" <monolith/db/roles.sql
+
+base=$(openssl rand -hex 64)
+monolith() { docker run --network "$name" -e DATABASE_HOST="$name-db" -e DATABASE_PORT=5432 -e RAILS_ENV=production -e ASSUME_SSL=0 -e SECRET_KEY_BASE="$base" \
+  -e TOKEN_SIGNING_KEY="$key" -e AGENT_SECRET="$secret" "$@"; }
+as_owner() { monolith --rm -e DATABASE_USER=underpin_owner -e DATABASE_PASSWORD="$owner" underpin-agents-monolith "$@"; }
+as_owner bin/rails db:migrate >/dev/null
+seeds=$(as_owner bin/rails db:seed | grep '^{"agency"')
+monolith -d --name "$name-web" -e PORT=7501 -e DATABASE_PASSWORD="$app" underpin-agents-monolith >/dev/null
+monolith -d --name "$name-jobs" -e DATABASE_PASSWORD="$app" underpin-agents-monolith bin/jobs >/dev/null
+tries=0
+until docker exec "$name-web" ruby -rnet/http -e 'exit(Net::HTTP.get_response("127.0.0.1", "/up", 7501).code == "200")' 2>/dev/null; do
+  tries=$((tries + 1)); [ $tries -lt 100 ] || { docker logs "$name-web"; exit 1; }
+  sleep 0.3
+done
+
+test="ruby test/agents_test.rb"
+[ -z "${BREAK:-}" ] || test="ruby script/break"
+docker run --rm --name "$name-test" --network "$name" -e MONOLITH_URL="http://$name-web:7501" -e DATABASE_HOST="$name-db" -e OWNER_PASSWORD="$owner" -e SEEDS="$seeds" \
+  -e AGENT_SECRET="$secret" -e TOKEN_SIGNING_KEY="$key" -e TOKEN_PUBLIC_KEY="$(echo "$key" | openssl pkey -pubout)" -e BREAK="${BREAK:-}" \
+  underpin-agents-test sh -c 'cp -R /app /tmp/work && cd /tmp/work/agents && exec bundle exec "$@"' sh $test "$@"
