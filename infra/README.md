@@ -106,12 +106,9 @@ used only if its SHA-256 is the expected one. Results are JSON on standard outpu
 
 ## What was not
 
-- **The drill since its last change.** It now moves the switch as an operator, plants answers in a row, and holds the log lines of the real
-  containers against the patterns of the alarms (`alarms_can_hear`). In this form it has not run yet.
 - **AWS itself.** Quotas, IAM as AWS evaluates it, start-up order, the add-ons and their settings, Pod Identity, the Secrets Store driver,
   the log format the alarm filters expect, and whether an alarm reaches anyone.
-- **A silent service at a later rulebook.** The monolith compares with the old method at the first rulebook only. Once a carrier is at a
-  later one, an answer that does not come is neither counted nor logged, and the alarm `failed` does not hear it.
+- **A wrong answer at a later rulebook.** The monolith compares with the old method at the first rulebook only. Once a carrier is at a later one, the alarms still hear a service that is silent, but nothing tells them of a different answer.
 - **The agents' server.** The chart has two workloads, `web` with its jobs and `appetite`. The server for agents (`agents/`) is not in it, and `AGENTS_URL`, which `web` needs for it, is not set.
 - **Lambda as the monolith's route.** The function's address answers only requests signed with an AWS identity, and the monolith does not sign.
   The permission is there, the signature is not. Kubernetes is the route that works.
