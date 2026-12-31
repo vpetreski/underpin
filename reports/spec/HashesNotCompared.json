@@ -1,0 +1,6 @@
+{ "pass": true, "command": "spec/check.sh HashesNotCompared", "at": "2026-12-31T16:34:24Z",
+  "model": "HashesNotCompared", "meaning": "a certificate for other code opens the lock",
+  "expected": "Action property StepIsCertified is violated.", "found": "Action property StepIsCertified is violated.",
+  "generated": 177, "distinct": 80, "depth": 5,
+  "actions": { "Init": 2, "Deploy": 21, "Publish": 24, "Prove": 28, "BoundHolds": 0, "BoundBreaks": 0, "Die": 29, "Revive": 11, "Check": 27, "StepForward": 8, "LetGo": 3, "StepBack": 0, "LegacyDecides": 24, "Ask": 0, "GiveUp": 0, "Arrive": 0, "ChangeDate": 0, "Quote": 10, "Bind": 3 },
+  "counterexample": ["Prove", "Deploy", "Check", "StepForward"] }

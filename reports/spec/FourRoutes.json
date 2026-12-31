@@ -1,0 +1,6 @@
+{ "pass": true, "command": "spec/check.sh FourRoutes", "at": "2026-12-31T16:33:52Z",
+  "model": "FourRoutes", "meaning": "two tenants and two carriers: a step on one route leaves the others alone",
+  "expected": "No error has been found.", "found": "No error has been found.",
+  "generated": 1570760, "distinct": 236008, "depth": 23,
+  "actions": { "Init": 4, "Deploy": 0, "Publish": 73572, "Prove": 78532, "BoundHolds": 115146, "BoundBreaks": 191530, "Die": 118004, "Revive": 118004, "Check": 69452, "StepForward": 69452, "LetGo": 296848, "StepBack": 230292, "LegacyDecides": 71022, "Ask": 1396, "GiveUp": 2316, "Arrive": 16028, "ChangeDate": 0, "Quote": 56732, "Bind": 62430 },
+  "counterexample": null }

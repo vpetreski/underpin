@@ -1,0 +1,6 @@
+{ "pass": true, "command": "spec/check.sh LateAnswerStored", "at": "2026-12-31T16:34:28Z",
+  "model": "LateAnswerStored", "meaning": "an answer that arrives after the step back is stored",
+  "expected": "Invariant BackMeansBack is violated.", "found": "Invariant BackMeansBack is violated.",
+  "generated": 3117, "distinct": 937, "depth": 10,
+  "actions": { "Init": 2, "Deploy": 271, "Publish": 271, "Prove": 305, "BoundHolds": 139, "BoundBreaks": 185, "Die": 364, "Revive": 247, "Check": 137, "StepForward": 90, "LetGo": 215, "StepBack": 258, "LegacyDecides": 354, "Ask": 29, "GiveUp": 10, "Arrive": 12, "ChangeDate": 0, "Quote": 169, "Bind": 108 },
+  "counterexample": ["Prove", "Check", "StepForward", "BoundHolds", "Check", "StepForward", "Ask", "StepBack", "Arrive"] }

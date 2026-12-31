@@ -1,0 +1,6 @@
+{ "pass": true, "command": "spec/check.sh RoutePinned", "at": "2026-12-31T16:34:25Z",
+  "model": "RoutePinned", "meaning": "the route pinned instead of the answer: a quote changes",
+  "expected": "Action property QuoteIsKept is violated.", "found": "Action property QuoteIsKept is violated.",
+  "generated": 5102, "distinct": 1496, "depth": 11,
+  "actions": { "Init": 2, "Deploy": 420, "Publish": 420, "Prove": 467, "BoundHolds": 253, "BoundBreaks": 342, "Die": 570, "Revive": 376, "Check": 197, "StepForward": 136, "LetGo": 362, "StepBack": 480, "LegacyDecides": 521, "Ask": 60, "GiveUp": 44, "Arrive": 66, "ChangeDate": 0, "Quote": 267, "Bind": 170 },
+  "counterexample": ["Prove", "Check", "StepForward", "BoundHolds", "Check", "StepForward", "Ask", "Arrive", "Quote", "Publish"] }
