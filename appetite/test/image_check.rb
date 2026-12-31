@@ -78,7 +78,7 @@ class ImageCheck < Minitest::Test
 
   def answer(version, outcome, reason)
     { "rulebook" => HISTORY[version - 1]["id"], "outcome" => outcome, "field" => nil, "reason" => reason,
-      "evaluator_source" => Digest::SHA256.file(File.join(APPETITE, "lib/appetite/evaluator.rb")).hexdigest }
+      "evaluator_source" => Digest::SHA256.hexdigest(%w[evaluator inputs].map { |name| File.binread(File.join(APPETITE, "lib/appetite/#{name}.rb")) }.join) }
   end
 
   def test_http_as_kubernetes_starts_it

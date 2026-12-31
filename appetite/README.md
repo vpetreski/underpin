@@ -1,6 +1,6 @@
 # Appetite service
 
-Answers one question: does this carrier want this applicant? The rules are data, the evaluator is one file, and both are named by a hash in every answer.
+Answers one question: does this carrier want this applicant? The rules are data, the evaluator is two small files, and both are named by a hash in every answer.
 
 ```
 curl -s localhost:8080/v1/decisions -d '{"rulebook":"<id>","facts":{...}}'

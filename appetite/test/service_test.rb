@@ -35,11 +35,11 @@ class ServiceTest < Minitest::Test
 
   def test_a_decision_names_the_rulebook_and_the_evaluator
     response = post
-    source = File.expand_path("../lib/appetite/evaluator.rb", __dir__)
+    source = %w[evaluator inputs].map { |name| File.binread(File.expand_path("../lib/appetite/#{name}.rb", __dir__)) }.join
 
     assert_equal 200, response.status
     assert_equal({ "rulebook" => id(1), "outcome" => "not_offered", "field" => nil, "reason" => "state_not_open_yet",
-                   "evaluator_source" => Digest::SHA256.file(source).hexdigest }, body(response))
+                   "evaluator_source" => Digest::SHA256.hexdigest(source) }, body(response))
   end
 
   def test_each_rulebook_answers_for_itself

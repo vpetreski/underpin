@@ -5,9 +5,10 @@ require "digest"
 require "json"
 require_relative "inputs"
 
-# Everything between a rulebook's bytes and an answer is in this file, so that one hash names it.
+# Everything between a request and an answer is in this file and in inputs.rb, so one hash over both names it.
 module Appetite
-  EVALUATOR_SOURCE = Digest::SHA256.file(__FILE__).hexdigest
+  EVALUATOR_FILES = %w[evaluator.rb inputs.rb].map { |name| File.join(__dir__, name) }.freeze
+  EVALUATOR_SOURCE = EVALUATOR_FILES.each_with_object(Digest::SHA256.new) { |file, hash| hash << File.binread(file) }.hexdigest
 
   # The rules of all carriers at one version. Its id is the SHA-256 of its bytes, so the bytes must be the one
   # canonical way to write it: keys sorted, no spaces, whole numbers and ASCII only.
