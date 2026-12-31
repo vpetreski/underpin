@@ -78,7 +78,7 @@ end
 
 def report(name, passed, counted, output)
   # Tests that could not start say nothing about the control.
-  noticed = !passed && counted
+  noticed = !passed && !counted.nil?
   puts format("%-8s %-58s %s", noticed ? "noticed" : "MISSED", name, counted || output.lines.last(8).join)
   noticed
 end
