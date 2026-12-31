@@ -297,7 +297,8 @@ class KindDrill
 
   def uninstall
     helm("uninstall", "underpin", "--wait", "--timeout", "120s")
-    settle { pods.empty? }
+    # All of them, also one that has ended and is not yet cleared away.
+    settle { kubectl("get", "pods", "--output", "name", namespace: true).empty? }
     kinds = "deployments,replicasets,pods,jobs,services,serviceaccounts,secrets,configmaps,networkpolicies,poddisruptionbudgets"
     left = kubectl("get", kinds, "--output", "name", namespace: true).split
     expected = %w[serviceaccount/default configmap/kube-root-ca.crt secret/underpin-web secret/underpin-jobs secret/underpin-migrate]
@@ -308,7 +309,7 @@ class KindDrill
   # --- the tools
 
   def kubectl(*arguments, input: "", namespace: false)
-    Shared.run("kubectl", *arguments, *(namespace ? ["--namespace", NAMESPACE] : []), input: input, env: @env)
+    Shared.run("kubectl", *(namespace ? ["--namespace", NAMESPACE] : []), *arguments, input: input, env: @env)
   end
 
   def helm(*arguments) = Shared.run(Shared.helm, *arguments, "--namespace", NAMESPACE, env: @env)
@@ -336,7 +337,7 @@ class KindDrill
     command = ["kubectl", "exec", "--stdin", "user", "--namespace", "outside", "--", "ruby", "/tmp/load.rb", "http://web.#{NAMESPACE}.svc.cluster.local",
                "harbor", *@person.values_at("email", "password")]
     counted = Open3.popen3(@env, *command) do |input, output, error, process|
-      expect(output.gets, "the load did not start: #{error.read}")
+      output.gets || raise(Shared::Failed, "the load did not start: #{error.read}")
       begin
         yield
         sleep 1
