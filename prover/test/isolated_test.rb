@@ -27,7 +27,8 @@ class IsolatedTest < Minitest::Test
     "File.mtime" => -> { File.mtime(__FILE__) }, "File.new" => -> { File.new(__FILE__) }, "IO.read" => -> { IO.read(__FILE__) }, "open" => -> { open(__FILE__) },
     "File.foreach" => -> { File.foreach(__FILE__) { 1 } }, "Dir.glob" => -> { Dir.glob("*") }, "Dir[]" => -> { Dir["*"] }, "$stdin.read" => -> { $stdin.read }, "gets" => -> { gets },
     "backticks" => -> { `true` }, "system" => -> { system("true") }, "Open3" => -> { Open3.capture2("true") },
-    "TCPSocket" => -> { TCPSocket.new("localhost", 1) }, "Socket.tcp" => -> { Socket.tcp("localhost", 1) }, "Thread" => -> { Thread.new { 1 } },
+    "TCPSocket" => -> { TCPSocket.new("localhost", 1) }, "Socket.tcp" => -> { Socket.tcp("localhost", 1) }, "Socket.gethostname" => -> { Socket.gethostname },
+    "Addrinfo.getaddrinfo" => -> { Addrinfo.getaddrinfo("localhost", 1) }, "Thread" => -> { Thread.new { 1 } },
     "database" => -> { DATABASE.exec("select 1") }, "new database connection" => -> { PG::Connection.new }
   }.freeze
 
