@@ -1,0 +1,52 @@
+# Runbook: moving the lever
+
+For the person on duty who has never seen this. `./underpin` runs everything on one machine; in a cluster the same commands run in the monolith's pod as `bin/rails "switch:..."`.
+
+## Something is wrong right now
+
+Step back. It needs no proof, no approval and not even the service.
+
+```sh
+bin/rails "switch:status[harbor]"                      # who answers for whom
+bin/rails "switch:back[harbor,larkmoor,service]"       # the last word is the state you see
+```
+
+"The switch is at canary" means that somebody else was faster. Look again. One step back from `service` is `canary`; repeat it down to `legacy`. Applications without a price are decided again by themselves within seconds. Prices that people already have stay valid.
+
+Then find the cause. Going forward again starts with the proof, not with hope.
+
+## The normal move
+
+1. `ruby proof/certify.rb`. It must say *equal for every applicant*. If not, it prints who differs. Stop there.
+2. `switch:forward[AGENCY,CARRIER,legacy]`. The old method still answers everybody.
+3. Wait until `switch:status` says that the bound holds: 4,741 comparisons without a difference. All agencies count together.
+4. `switch:forward[...,shadow]`, then after a look `switch:forward[...,canary]`.
+
+## A repaired rule
+
+1. Build the rulebook and the certificates. Both are reviewed like code.
+2. The person who owns the rules opens `/rulebooks/ID`, reads whose answer changes, and approves. It cannot be the person who moves the lever.
+3. `switch:rulebook[AGENCY,CARRIER,FROM,TO]`.
+
+## A new version of the service
+
+Its evaluator has another hash. If the old version is gone before the lever has moved, the old method answers everybody. Nobody is hurt, but the service has no say. So keep the old version running, prove the new one, compare it, move, then remove the old one.
+
+## What the refusals mean
+
+| It says | It means |
+|---|---|
+| `proof_missing ... evaluator_source_changed` | the running service is not the one that was proved, or it does not answer |
+| `proof_missing ... legacy_source_changed` | somebody touched the old method. Prove again |
+| `bound_too_high` | too few comparisons, or a difference. Look at the mismatches before you wait longer |
+| `changes_not_approved` | nobody has signed whose answers change |
+| `moved_meanwhile` | two people at one lever |
+
+## What to watch
+
+The share of answers in which the old method stood in for the service; mismatches; the time of a call against its half second; applications without a decision after a step back, which must fall to zero.
+
+## Handing it over
+
+The next team can run this when somebody who did not build it has: made the move in a test system from this page alone; stepped back while requests were running; broken a rule and found the applicant; approved a repair as the second person; and explained why a new version of the service
+does not answer anybody at first.
