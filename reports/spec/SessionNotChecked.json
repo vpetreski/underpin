@@ -1,0 +1,6 @@
+{ "pass": true, "command": "spec/check.sh SessionNotChecked", "at": "2026-12-31T16:34:30Z",
+  "model": "SessionNotChecked", "meaning": "an agent binds",
+  "expected": "Invariant BoundByAPerson is violated.", "found": "Invariant BoundByAPerson is violated.",
+  "generated": 92, "distinct": 50, "depth": 4,
+  "actions": { "Init": 2, "Deploy": 17, "Publish": 17, "Prove": 17, "BoundHolds": 0, "BoundBreaks": 0, "Die": 18, "Revive": 5, "Check": 5, "StepForward": 1, "LetGo": 1, "StepBack": 0, "LegacyDecides": 15, "Ask": 0, "GiveUp": 0, "Arrive": 0, "ChangeDate": 0, "Quote": 6, "Bind": 6 },
+  "counterexample": ["LegacyDecides", "Quote", "Bind"] }

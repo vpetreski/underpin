@@ -1,0 +1,6 @@
+{ "pass": true, "command": "spec/check.sh ProofKept", "at": "2026-12-31T16:34:04Z",
+  "model": "ProofKept", "meaning": "with the proved versions kept next to the state, no answer changes",
+  "expected": "No error has been found.", "found": "No error has been found.",
+  "generated": 821861, "distinct": 131656, "depth": 30,
+  "actions": { "Init": 1, "Deploy": 42096, "Publish": 44492, "Prove": 80146, "BoundHolds": 42060, "BoundBreaks": 63586, "Die": 65828, "Revive": 65828, "Check": 3534, "StepForward": 3534, "LetGo": 57232, "StepBack": 84120, "LegacyDecides": 47292, "Ask": 1956, "GiveUp": 3888, "Arrive": 132624, "ChangeDate": 19316, "Quote": 28224, "Bind": 36104 },
+  "counterexample": null }
