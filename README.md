@@ -22,8 +22,8 @@ So the old method and the new service are both run over *every* applicant that t
 | Paths through the new service | 21,245 |
 | Applicants of the declared domain with a different answer | **0** |
 | Time for this proof and twelve more, on a laptop | 33 s |
-| Requests during the whole move under load | {{REQUESTS}} |
-| of them failed | {{FAILED}} |
+| Requests during the whole move under load | 35,740 |
+| of them failed | **0** |
 
 `time ruby proof/certify.rb` prints the first four (it needs Ruby 4.1; `./underpin prove certificates` needs only Docker), `./underpin drill` the last two. [Where each number is from](reports/README.md).
 

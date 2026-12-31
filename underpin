@@ -284,7 +284,8 @@ drill() {
   rm -f .underpin/drill.in; mkfifo .underpin/drill.in
   say "The drill, on $(machine)."
   exec 3<>.underpin/drill.in # both ends, so that neither side waits for the other to begin
-  trap 'docker exec "$TOOLS" pkill -f drill.rb >/dev/null 2>&1; host restore slow; host restore other; rm -f .underpin/drill.in' EXIT
+  # Nothing left to stop is no failure. Without `|| true` it would end the clean-up and be the exit status of the drill.
+  trap 'docker exec "$TOOLS" pkill -f drill.rb >/dev/null 2>&1 || true; host restore slow || true; host restore other || true; rm -f .underpin/drill.in' EXIT
   in_tools bundle exec ruby /tmp/system/drill.rb <&3 | while IFS= read -r line; do
     if [[ $line != "@ "* ]]; then say "$line"; continue; fi
     # shellcheck disable=SC2086

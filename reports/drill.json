@@ -1,0 +1,496 @@
+{
+  "steps": [
+    {
+      "name": "legacy to shadow, all twelve routes",
+      "at_second": 20,
+      "seconds": 2.71,
+      "routes": 12,
+      "before": {
+        "requests": 720,
+        "failed": 0,
+        "p50_ms": 5.6,
+        "p95_ms": 12.7,
+        "p99_ms": 15.9,
+        "max_ms": 23.1
+      },
+      "during": {
+        "requests": 360,
+        "failed": 0,
+        "p50_ms": 5.6,
+        "p95_ms": 17.8,
+        "p99_ms": 29.3,
+        "max_ms": 42.2
+      },
+      "after": {
+        "requests": 736,
+        "failed": 0,
+        "p50_ms": 11.0,
+        "p95_ms": 598.2,
+        "p99_ms": 1155.9,
+        "max_ms": 1456.1
+      }
+    },
+    {
+      "name": "shadow to canary",
+      "at_second": 240,
+      "seconds": 2.41,
+      "routes": 12,
+      "before": {
+        "requests": 722,
+        "failed": 0,
+        "p50_ms": 5.1,
+        "p95_ms": 14.1,
+        "p99_ms": 18.2,
+        "max_ms": 45.2
+      },
+      "during": {
+        "requests": 376,
+        "failed": 0,
+        "p50_ms": 4.9,
+        "p95_ms": 14.1,
+        "p99_ms": 23.5,
+        "max_ms": 39.1
+      },
+      "after": {
+        "requests": 710,
+        "failed": 0,
+        "p50_ms": 5.6,
+        "p95_ms": 17.2,
+        "p99_ms": 35.6,
+        "max_ms": 44.7
+      }
+    },
+    {
+      "name": "canary to service",
+      "at_second": 255,
+      "seconds": 2.4,
+      "routes": 12,
+      "before": {
+        "requests": 711,
+        "failed": 0,
+        "p50_ms": 5.6,
+        "p95_ms": 17.2,
+        "p99_ms": 35.6,
+        "max_ms": 44.7
+      },
+      "during": {
+        "requests": 354,
+        "failed": 0,
+        "p50_ms": 4.7,
+        "p95_ms": 17.9,
+        "p99_ms": 22.2,
+        "max_ms": 40.3
+      },
+      "after": {
+        "requests": 712,
+        "failed": 0,
+        "p50_ms": 4.9,
+        "p95_ms": 19.3,
+        "p99_ms": 22.6,
+        "max_ms": 48.8
+      }
+    },
+    {
+      "name": "the appetite service is killed",
+      "at_second": 270,
+      "seconds": 27.41,
+      "different_answers": {},
+      "silences": {
+        "Socket::ResolutionError": {
+          "times": 577,
+          "shortest_ms": 2,
+          "half_within_ms": 3,
+          "longest_ms": 26
+        },
+        "Errno::ECONNREFUSED": {
+          "times": 7,
+          "shortest_ms": 0,
+          "half_within_ms": 1,
+          "longest_ms": 1
+        },
+        "Net::OpenTimeout": {
+          "times": 1,
+          "shortest_ms": 201,
+          "half_within_ms": 201,
+          "longest_ms": 201
+        }
+      },
+      "before": {
+        "requests": 712,
+        "failed": 0,
+        "p50_ms": 4.9,
+        "p95_ms": 19.3,
+        "p99_ms": 22.6,
+        "max_ms": 48.8
+      },
+      "during": {
+        "requests": 1953,
+        "failed": 0,
+        "p50_ms": 5.7,
+        "p95_ms": 19.0,
+        "p99_ms": 32.5,
+        "max_ms": 213.2
+      },
+      "after": {
+        "requests": 722,
+        "failed": 0,
+        "p50_ms": 8.6,
+        "p95_ms": 531.7,
+        "p99_ms": 916.1,
+        "max_ms": 1451.8
+      }
+    },
+    {
+      "name": "a service that needs two seconds",
+      "at_second": 307,
+      "seconds": 33.5,
+      "different_answers": {},
+      "silences": {
+        "Net::ReadTimeout": {
+          "times": 658,
+          "shortest_ms": 501,
+          "half_within_ms": 502,
+          "longest_ms": 1080
+        },
+        "Timeout::Error": {
+          "times": 4,
+          "shortest_ms": 961,
+          "half_within_ms": 1017,
+          "longest_ms": 1071
+        }
+      },
+      "before": {
+        "requests": 722,
+        "failed": 0,
+        "p50_ms": 8.6,
+        "p95_ms": 531.7,
+        "p99_ms": 916.1,
+        "max_ms": 1451.8
+      },
+      "during": {
+        "requests": 2402,
+        "failed": 0,
+        "p50_ms": 7.8,
+        "p95_ms": 582.6,
+        "p99_ms": 1006.5,
+        "max_ms": 1584.5
+      },
+      "after": {
+        "requests": 732,
+        "failed": 0,
+        "p50_ms": 4.8,
+        "p95_ms": 17.5,
+        "p99_ms": 20.9,
+        "max_ms": 25.8
+      }
+    },
+    {
+      "name": "another evaluator, wrong at every limit",
+      "at_second": 351,
+      "seconds": 29.64,
+      "different_answers": {},
+      "silences": {
+        "another evaluator answered": {
+          "times": 629,
+          "shortest_ms": 1,
+          "half_within_ms": 1,
+          "longest_ms": 5
+        }
+      },
+      "before": {
+        "requests": 733,
+        "failed": 0,
+        "p50_ms": 4.8,
+        "p95_ms": 17.5,
+        "p99_ms": 20.9,
+        "max_ms": 25.8
+      },
+      "during": {
+        "requests": 2161,
+        "failed": 0,
+        "p50_ms": 5.1,
+        "p95_ms": 14.7,
+        "p99_ms": 19.0,
+        "max_ms": 55.7
+      },
+      "after": {
+        "requests": 724,
+        "failed": 0,
+        "p50_ms": 5.0,
+        "p95_ms": 17.9,
+        "p99_ms": 20.5,
+        "max_ms": 37.4
+      }
+    },
+    {
+      "name": "one step back, all twelve routes, applications under way",
+      "at_second": 390,
+      "seconds": 30.19,
+      "decisions": 36074,
+      "applications": 7148,
+      "by_the_first_rules": 36074,
+      "changed": 0,
+      "seconds_to_the_last": 30.04,
+      "seconds_for_the_command": 2.77,
+      "steps_open_at_the_client": 134,
+      "left": 0,
+      "before": {
+        "requests": 724,
+        "failed": 0,
+        "p50_ms": 5.0,
+        "p95_ms": 17.9,
+        "p99_ms": 20.5,
+        "max_ms": 37.4
+      },
+      "during": {
+        "requests": 2101,
+        "failed": 0,
+        "p50_ms": 4.7,
+        "p95_ms": 19.8,
+        "p99_ms": 29.5,
+        "max_ms": 51.7
+      },
+      "after": {
+        "requests": 722,
+        "failed": 0,
+        "p50_ms": 5.3,
+        "p95_ms": 15.5,
+        "p99_ms": 20.0,
+        "max_ms": 26.1
+      }
+    },
+    {
+      "name": "forward again, all twelve routes",
+      "at_second": 431,
+      "seconds": 2.45,
+      "routes": 12,
+      "before": {
+        "requests": 721,
+        "failed": 0,
+        "p50_ms": 5.3,
+        "p95_ms": 15.5,
+        "p99_ms": 20.0,
+        "max_ms": 26.1
+      },
+      "during": {
+        "requests": 363,
+        "failed": 0,
+        "p50_ms": 5.7,
+        "p95_ms": 24.4,
+        "p99_ms": 37.9,
+        "max_ms": 47.3
+      },
+      "after": {
+        "requests": 719,
+        "failed": 0,
+        "p50_ms": 5.0,
+        "p95_ms": 19.7,
+        "p99_ms": 24.7,
+        "max_ms": 38.0
+      }
+    },
+    {
+      "name": "the mended rule, approved by a person, all twelve routes",
+      "at_second": 446,
+      "seconds": 2.87,
+      "routes": 12,
+      "before": {
+        "requests": 720,
+        "failed": 0,
+        "p50_ms": 5.0,
+        "p95_ms": 19.9,
+        "p99_ms": 24.7,
+        "max_ms": 38.0
+      },
+      "during": {
+        "requests": 376,
+        "failed": 0,
+        "p50_ms": 5.5,
+        "p95_ms": 20.4,
+        "p99_ms": 25.9,
+        "max_ms": 205.4
+      },
+      "after": {
+        "requests": 730,
+        "failed": 0,
+        "p50_ms": 5.4,
+        "p95_ms": 18.4,
+        "p99_ms": 29.4,
+        "max_ms": 55.4
+      }
+    }
+  ],
+  "kinds": {
+    "sign_in": {
+      "requests": 12,
+      "failed": 0,
+      "p50_ms": 20.4,
+      "p95_ms": 222.3,
+      "p99_ms": 222.3,
+      "max_ms": 222.3
+    },
+    "token": {
+      "requests": 40,
+      "failed": 0,
+      "p50_ms": 1.9,
+      "p95_ms": 10.0,
+      "p99_ms": 14.7,
+      "max_ms": 14.7
+    },
+    "v1_create": {
+      "requests": 994,
+      "failed": 0,
+      "p50_ms": 5.5,
+      "p95_ms": 12.8,
+      "p99_ms": 527.0,
+      "max_ms": 820.8
+    },
+    "create": {
+      "requests": 8928,
+      "failed": 0,
+      "p50_ms": 5.7,
+      "p95_ms": 14.1,
+      "p99_ms": 318.6,
+      "max_ms": 1315.4
+    },
+    "v1_quotes": {
+      "requests": 994,
+      "failed": 0,
+      "p50_ms": 12.8,
+      "p95_ms": 512.3,
+      "p99_ms": 574.3,
+      "max_ms": 1404.5
+    },
+    "quotes": {
+      "requests": 9920,
+      "failed": 0,
+      "p50_ms": 13.5,
+      "p95_ms": 512.8,
+      "p99_ms": 614.9,
+      "max_ms": 1584.5
+    },
+    "v1_read": {
+      "requests": 994,
+      "failed": 0,
+      "p50_ms": 2.9,
+      "p95_ms": 8.7,
+      "p99_ms": 501.9,
+      "max_ms": 933.1
+    },
+    "read": {
+      "requests": 9920,
+      "failed": 0,
+      "p50_ms": 2.9,
+      "p95_ms": 9.8,
+      "p99_ms": 379.3,
+      "max_ms": 1155.9
+    },
+    "change": {
+      "requests": 992,
+      "failed": 0,
+      "p50_ms": 2.7,
+      "p95_ms": 6.4,
+      "p99_ms": 59.0,
+      "max_ms": 522.4
+    },
+    "confirmation": {
+      "requests": 1223,
+      "failed": 0,
+      "p50_ms": 2.3,
+      "p95_ms": 8.4,
+      "p99_ms": 102.7,
+      "max_ms": 756.5
+    },
+    "bind": {
+      "requests": 1004,
+      "failed": 0,
+      "p50_ms": 6.2,
+      "p95_ms": 17.6,
+      "p99_ms": 111.8,
+      "max_ms": 618.0
+    },
+    "other_agency": {
+      "requests": 496,
+      "failed": 0,
+      "p50_ms": 1.6,
+      "p95_ms": 4.8,
+      "p99_ms": 102.5,
+      "max_ms": 477.2
+    },
+    "agent_binds": {
+      "requests": 219,
+      "failed": 0,
+      "p50_ms": 2.7,
+      "p95_ms": 7.2,
+      "p99_ms": 34.6,
+      "max_ms": 558.5
+    },
+    "approval": {
+      "requests": 4,
+      "failed": 0,
+      "p50_ms": 7.3,
+      "p95_ms": 23.4,
+      "p99_ms": 23.4,
+      "max_ms": 23.4
+    }
+  },
+  "failures": [],
+  "counts": {
+    "answers": 65484,
+    "dates_changed": 992,
+    "bound": 852,
+    "strangers_refused": 496,
+    "bound_at_once": 76,
+    "agents_tried": 219,
+    "agents_refused": 219,
+    "answers_of_later_rules": 5864,
+    "answers_changed_on_purpose": 113
+  },
+  "database": {
+    "everybody_is_decided": {
+      "looked_at": 9972,
+      "wrong": []
+    },
+    "decisions_are_right": {
+      "looked_at": 101896,
+      "wrong": []
+    },
+    "quotes_keep_their_answer": {
+      "looked_at": 11213,
+      "wrong": []
+    },
+    "nobody_is_bound_twice": {
+      "looked_at": 931,
+      "wrong": []
+    },
+    "every_comparison_is_counted": {
+      "looked_at": 47026,
+      "wrong": []
+    },
+    "no_row_of_another_agency": {
+      "looked_at": 288143,
+      "wrong": []
+    },
+    "audit_chain_is_whole": {
+      "looked_at": 36724,
+      "wrong": []
+    },
+    "every_entry_is_sealed": {
+      "looked_at": 36724,
+      "wrong": []
+    }
+  },
+  "blind": [],
+  "drained": true,
+  "silences_before_the_faults": {},
+  "silences_after_the_faults": {},
+  "answers_took": {
+    "times": 45148,
+    "half_95_99_all_within_ms": [
+      1,
+      1,
+      5,
+      253
+    ]
+  }
+}

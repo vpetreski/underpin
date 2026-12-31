@@ -1,0 +1,179 @@
+{
+  "audit_chain": {
+    "pass": true,
+    "command": "./underpin drill",
+    "at": "2026-12-31T21:07:25Z",
+    "entries": 36724
+  },
+  "bind_refused_for_agent": {
+    "pass": true,
+    "command": "./underpin drill",
+    "at": "2026-12-31T21:07:25Z",
+    "tried": 219,
+    "refused": 219
+  },
+  "drill": {
+    "pass": true,
+    "command": "./underpin drill",
+    "at": "2026-12-31T21:07:25Z",
+    "machine": "Apple M4 Max, Docker with 16 processors and 33 GB",
+    "requests": 35740,
+    "failed": 0,
+    "seconds": 507,
+    "new_businesses_a_second": 20.0,
+    "answers_compared": 65484,
+    "p50_ms": 5.6,
+    "p95_ms": 33.3,
+    "p99_ms": 521.3,
+    "max_ms": 1584.5,
+    "policies": 931,
+    "locked_until_answers_came": {
+      "carriers": [
+        "larkmoor",
+        "quillhaven",
+        "dunmarrow",
+        "fennimoor",
+        "velloway",
+        "tarnsey"
+      ],
+      "seconds_after_the_last_fault": 50,
+      "silences_meanwhile": {}
+    }
+  },
+  "inflight_after_step_back": {
+    "pass": true,
+    "command": "./underpin drill",
+    "at": "2026-12-31T21:07:25Z",
+    "decisions": 36074,
+    "applications": 7148,
+    "by_the_first_rules": 36074,
+    "changed": 0,
+    "seconds_to_the_last": 30.04,
+    "seconds_for_the_command": 2.77,
+    "steps_open_at_the_client": 134,
+    "left": 0
+  },
+  "one_dollar_locks_the_switch": {
+    "pass": true,
+    "command": "./underpin break",
+    "at": "2026-12-31T20:58:05Z",
+    "payroll": 750000,
+    "before": "accept",
+    "after": "refer"
+  },
+  "shadow_bound": {
+    "pass": true,
+    "command": "./underpin drill",
+    "at": "2026-12-31T21:07:25Z",
+    "carriers": {
+      "larkmoor": {
+        "requests": 4781,
+        "mismatches": 0,
+        "at_most": 0.000993,
+        "answered_in_a_row": 4781
+      },
+      "quillhaven": {
+        "requests": 4776,
+        "mismatches": 0,
+        "at_most": 0.000994,
+        "answered_in_a_row": 4776
+      },
+      "dunmarrow": {
+        "requests": 4772,
+        "mismatches": 0,
+        "at_most": 0.000995,
+        "answered_in_a_row": 4772
+      },
+      "fennimoor": {
+        "requests": 4768,
+        "mismatches": 0,
+        "at_most": 0.000995,
+        "answered_in_a_row": 4768
+      },
+      "velloway": {
+        "requests": 4762,
+        "mismatches": 0,
+        "at_most": 0.000996,
+        "answered_in_a_row": 4762
+      },
+      "tarnsey": {
+        "requests": 4757,
+        "mismatches": 0,
+        "at_most": 0.000997,
+        "answered_in_a_row": 4757
+      }
+    }
+  },
+  "step_back": {
+    "pass": true,
+    "command": "./underpin drill",
+    "at": "2026-12-31T21:07:25Z",
+    "routes": 12,
+    "seconds_for_the_command": 2.77,
+    "quotes_kept": 11213
+  },
+  "switch_locked_without_proof": {
+    "pass": true,
+    "command": "./underpin drill",
+    "at": "2026-12-31T21:07:25Z",
+    "refused": [
+      {
+        "what": "canary without enough traffic",
+        "reason": "bound_too_high",
+        "pass": true
+      },
+      {
+        "what": "a new rulebook while an unproved evaluator runs",
+        "reason": "proof_missing",
+        "pass": true
+      },
+      {
+        "what": "larkmoor forward again, soon after its silences",
+        "reason": "too_silent",
+        "pass": true
+      },
+      {
+        "what": "quillhaven forward again, soon after its silences",
+        "reason": "too_silent",
+        "pass": true
+      },
+      {
+        "what": "dunmarrow forward again, soon after its silences",
+        "reason": "too_silent",
+        "pass": true
+      },
+      {
+        "what": "fennimoor forward again, soon after its silences",
+        "reason": "too_silent",
+        "pass": true
+      },
+      {
+        "what": "velloway forward again, soon after its silences",
+        "reason": "too_silent",
+        "pass": true
+      },
+      {
+        "what": "tarnsey forward again, soon after its silences",
+        "reason": "too_silent",
+        "pass": true
+      },
+      {
+        "what": "new rules in harbor before anybody has approved them",
+        "reason": "changes_not_approved",
+        "pass": true
+      },
+      {
+        "what": "new rules in summit before anybody has approved them",
+        "reason": "changes_not_approved",
+        "pass": true
+      }
+    ]
+  },
+  "tenant_isolation": {
+    "pass": true,
+    "command": "./underpin drill",
+    "at": "2026-12-31T21:07:25Z",
+    "asked_for_another_agency": 496,
+    "rows": 288143
+  }
+}
