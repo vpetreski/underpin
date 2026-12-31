@@ -83,15 +83,22 @@ if [[ ${1:-} == --one ]]; then one "$2"; exit; fi
 
 mkdir -p spec/.tools "$OUT"
 if [[ ! -f $JAR ]]; then
-  curl -fsSL "$URL" -o "$JAR.part"
+  if command -v curl >/dev/null; then curl -fsSL "$URL"; else docker run --rm ruby:4.1-trixie curl -fsSL "$URL"; fi >"$JAR.part"
   mv "$JAR.part" "$JAR"
 fi
 if command -v sha256sum >/dev/null; then sum=(sha256sum); else sum=(shasum -a 256); fi
 [[ $("${sum[@]}" "$JAR") == "$SHA256 "* ]] || { echo "$JAR does not have the expected SHA-256" >&2; exit 1; }
 
 if [[ $container == yes ]]; then
-  exec docker run --rm --network none --cpus 4 --memory 8g --read-only --tmpfs /tmp:rw,size=2g --user "$(id -u):$(id -g)" \
-    --volume "$PWD:/repo:ro" --volume "$PWD/$OUT:/repo/$OUT" "$IMAGE" bash /repo/spec/check.sh ${ONLY:+"$ONLY"}
+  # The files are copied in and the results copied out; nothing is mounted.
+  name=${CONTAINER_NAME:-underpin-spec-$$}
+  trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+  status=0
+  COPYFILE_DISABLE=1 tar --exclude spec/states -cf - spec "$OUT" |
+    docker run --interactive --name "$name" --network none --cpus 4 --memory 8g "$IMAGE" \
+      bash -c 'mkdir /repo && cd /repo && tar xf - 2>/dev/null && exec bash spec/check.sh "$@"' check ${ONLY:+"$ONLY"} || status=$?
+  docker cp "$name:/repo/$OUT/." "$OUT" >/dev/null
+  exit "$status"
 fi
 
 if [[ -n $ONLY ]]; then one "$ONLY"; exit; fi
