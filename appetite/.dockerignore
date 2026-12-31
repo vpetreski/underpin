@@ -1,0 +1,8 @@
+*
+!Gemfile
+!Gemfile.lock
+!config.ru
+!puma.rb
+!lambda.rb
+!lib
+!rulebooks/*.json

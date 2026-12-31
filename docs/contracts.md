@@ -5,8 +5,9 @@ The parts of Underpin meet only here. A change to this page comes before the cod
 ## Words
 
 - **Applicant**: a plain Ruby hash with the raw fields below. Money is whole dollars, dates are `Date`.
-- **Facts**: the applicant after derivation: ages and years are whole numbers, nothing else is computed later.
-- **Outcome**: `accept`, `refer`, `decline`, `not_offered`, `needs_answer`. `needs_answer` names one field.
+- **Facts**: the applicant after derivation: ages and years are whole numbers, dates are Julian day numbers (`Date#jd`), nothing else is computed later. A fact is read as `facts.revenue` or `facts[:revenue]`. The 24 facts and their
+  ranges are `Appetite::Fields::DOMAIN` in the monolith and `Appetite::Inputs` in the service; a test holds the two equal.
+- **Outcome**: `accept`, `refer`, `decline`, `not_offered`, `needs_answer`. `needs_answer` names one raw field (`founded_on`, not `years_in_business`), or `class_code`.
 - **Answer**: `{ outcome:, field: nil or symbol, reason: symbol }`. Two answers are **equal** when `outcome` and `field` are equal. A different `reason` is reported and does not block.
 - **Rulebook**: the rules of all carriers at one version, as canonical JSON. Its id is the SHA-256 of those bytes.
 
@@ -17,7 +18,7 @@ The parts of Underpin meet only here. A change to this page comes before the cod
 | `carrier` | one of the six carriers | no |
 | `line` | `bop`, `gl`, `wc`, `auto` | no |
 | `state` | ten states | no |
-| `class_code` | a valid pair of NAICS edition and code, or `unknown` | no |
+| `class_code` | text: NAICS edition and code (`2022-722511`), or `unknown` | no |
 | `kind` | `new_business`, `renewal` | no |
 | `quoted_on`, `effective_on` | date | no |
 | `revenue`, `payroll` | integer, 0 to 1,000,000,000 | yes |
@@ -57,11 +58,12 @@ Underpin::Bound.upper(mismatches:, requests:, alpha: 0.05)   # valid while it is
 ## The certificate
 
 `reports/certificate.json`: `{ equal, checked_at, prover, schema, legacy_source, evaluator_source, rulebook, regions, leaves_replayed }`. All but `equal`, `checked_at`, `regions` and `leaves_replayed` are SHA-256
-values of the bytes they name. The switch recomputes them. One different hash means no proof.
+values of the bytes they name; where a name stands for several files, of their bytes one after the other in the order of their paths. `evaluator_source` is `evaluator.rb` and `inputs.rb`. The switch recomputes them. One different hash means no proof.
 
 ## Appetite service over HTTP
 
-- `POST /v1/decisions` with `{ rulebook, facts }` answers `{ rulebook, outcome, field, reason, evaluator_source }`. An unknown rulebook id is `409`, never a guess.
+- `POST /v1/decisions` with `{ rulebook, facts }` answers `{ rulebook, outcome, field, reason, evaluator_source }`. An unknown rulebook id is `409`, never a guess. All 24 facts
+  are sent, `null` for a missing one; anything else is `422`.
 - `GET /healthz`, `GET /readyz`.
 - The same image answers a Lambda event with the same body.
 
