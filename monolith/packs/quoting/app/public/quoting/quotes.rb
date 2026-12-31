@@ -50,7 +50,7 @@ module Quoting
         actor.allow!("quotes:read")
         Access::Tenancy.within(actor.tenant_id) do
           application = Intake::Applications.get(application_id)
-          QuoteRow.where(application_id: application.id, application_version: application.version).order(:carrier, :id).map { |row| snapshot(row) }
+          QuoteRow.where(application_id: application.id, application_version: application.version).order(:carrier, :id).map { |row| snapshot(row, application.version) }
         end
       end
 
@@ -89,8 +89,8 @@ module Quoting
       end
 
       # A quote was given for one version of the application. After a new date, or any other new answer, it is withdrawn.
-      def snapshot(row)
-        old = row.status != "bound" && row.application_version != Intake::Applications.get(row.application_id).version
+      def snapshot(row, version = Intake::Applications.get(row.application_id).version)
+        old = row.status != "bound" && row.application_version != version
         Quote.new(**Quote.members.to_h { |name| [name, row[name]] }, status: old ? "withdrawn" : row.status)
       end
 
