@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en" data-limit="30000">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Underpin: move a live decision, and prove that nobody's answer changed</title>
+<meta name="description" content="Change one rule. A proof runs in your browser, the lever locks, and you see the applicant who would have been treated differently.">
+<meta name="theme-color" content="#9fd6c4">
+<meta name="color-scheme" content="light">
+<link rel="canonical" href="https://underpin-rails.vercel.app/">
+<meta property="og:title" content="Underpin">
+<meta property="og:description" content="Move a live decision out of a Rails monolith, and keep the switch locked until it is proved that nobody's answer changed.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://underpin-rails.vercel.app/">
+<link rel="icon" href="{{assets}}/icon.svg" type="image/svg+xml">
+<link rel="preload" href="{{assets}}/staatliches.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{assets}}/signika.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{assets}}/style.css">
+<script type="module" src="{{assets}}/app.js"></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" focusable="false">
+  <symbol id="mark-yes" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5"/><path d="M4.300 8.300l2.600 2.700l4.800 -5.600"/></symbol>
+  <symbol id="mark-no" viewBox="0 0 16 16"><rect x=".5" y=".5" width="15" height="15"/><path d="M4.500 4.500l7 7m0 -7l-7 7"/></symbol>
+  <symbol id="mark-wait" viewBox="0 0 16 16"><path class="body" d="M8 .4l7.600 7.600l-7.600 7.600l-7.600 -7.600z"/><path d="M8 4.200v4.200l2.400 1.600"/></symbol>
+  <symbol id="mark-ask" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.500"/><path d="M5.700 6.100q0 -2.200 2.300 -2.200q2.300 0 2.300 2q0 1.300 -1.300 2q-1 .5 -1 1.500m0 1.900v.7"/></symbol>
+</svg>
+<a class="skip" href="#rules">Skip to the rules you can change</a>
+<div class="sheet">
+<header>
+  <div class="title">
+    <h1>Underpin</h1>
+    <p>Move a live decision out of a Rails monolith, and keep the switch locked until it is proved that nobody's answer changed.</p>
+  </div>
+  <nav aria-label="Elsewhere">
+    <a href="https://github.com/vpetreski/underpin">Repository</a>
+    <a href="https://github.com/vpetreski/underpin/tree/main/spec">Model of the switch</a>
+    <a href="https://vanja.io/underpin/">Article</a>
+  </nav>
+</header>
+<div class="elevation">{{scene-wide}}{{scene-narrow}}</div>
+
+<main>
+<section class="verdict" id="verdict" aria-labelledby="verdict-title" data-state="waiting">
+  <h2 id="verdict-title" class="hidden">The result</h2>
+  <div role="status" aria-live="polite" aria-atomic="true" id="result"><strong id="headline">Read the two sides</strong> <span id="detail">The proof runs in your browser, with the real prover. It needs JavaScript.</span></div>
+  <progress id="progress" max="1" value="0" aria-label="Loading Ruby" hidden></progress>
+  <p class="actions"><a id="to-form" href="#who" hidden>See who</a><button type="button" id="again" hidden>Try again</button></p>
+</section>
+
+<div class="changes" role="group" aria-labelledby="changes-title">
+  <h2 id="changes-title">Change one thing</h2>
+  <div class="slips">{{presets}}<button type="button" id="reset" class="slip back" disabled>Put rulebook 1 back</button></div>
+</div>
+
+<fieldset class="carriers">
+  <legend>Both carriers are proved. On the table:</legend>
+  {{carriers}}
+</fieldset>
+
+<div class="table">
+<section class="middle" aria-labelledby="lever-title">
+  <h2 id="lever-title" class="hidden">The lever: who answers</h2>
+  {{lever}}
+  <div class="pulls">
+    <button type="button" id="back" aria-describedby="why" aria-disabled="true"><span aria-hidden="true">←</span> <span id="back-to">Back</span></button>
+    <button type="button" id="forward" aria-describedby="why" aria-disabled="true"><span id="forward-to">To shadow</span> <span aria-hidden="true">→</span></button>
+  </div>
+  <p id="why">The lever is locked until the proof has run.</p>
+  <p id="tally" hidden></p>
+  <div id="section" class="section" hidden></div>
+</section>
+
+<div id="who" class="who" tabindex="-1" role="region" aria-label="The smallest applicant with two answers" hidden></div>
+
+<section class="plan after" id="rules" aria-labelledby="new-title" tabindex="-1">
+  <h2 id="new-title">The new rules</h2>
+  <p class="under">Data, read by the service from top to bottom. <strong>Change any value.</strong></p>
+  <p id="problem" role="alert"></p>
+  {{rules}}
+</section>
+
+<section class="plan before" aria-labelledby="old-title">
+  <h2 id="old-title">The old method</h2>
+  <p class="under">Ruby, inside the monolith, as it stands.</p>
+  {{old}}
+</section>
+</div>
+
+<section class="notes" aria-label="About this page">
+  <div class="note">
+    <h2>What ran here</h2>
+    <ol>
+      <li><b>Trace.</b> The old method runs again and again, unchanged, until every path through it was taken. The evaluator of the new rules does the same.</li>
+      <li><b>Replay.</b> Every path is run once more with plain numbers, at both ends of every range.</li>
+      <li><b>Draw.</b> Both become a decision diagram that has only one form. Same diagram, same answers.</li>
+      <li><b>Compare.</b> If they differ, the smallest applicant with two answers is put to both real sides before you see it. Smallest means the lowest value of the first field, then of the second, and so on.</li>
+    </ol>
+    <p id="receipt" hidden></p>
+  </div>
+  <div class="note">
+    <h2>What this does not prove</h2>
+    <ul>
+      <li><b>That a rule is right.</b> Only that both sides say the same. The old method has mistakes, and the first move carries them over on purpose.</li>
+      <li><b>Anything outside the declared fields.</b> If a kind of applicant is missing there, nobody looks at them. Ages and years come from dates before the method sees them; that part has its own tests.</li>
+      <li><b>That the service answers in time, with fresh facts and with this code.</b> That is what shadow traffic is for. Its bound of 0.1 % holds with 95 % confidence, if requests are independent and the rate is constant.</li>
+      <li><b>That nothing is hidden from it.</b> The proof that a release depends on runs in a closed process, where the clock, files and the network refuse. A browser page cannot do that.</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h2>What is real, what is invented</h2>
+    <p><b>Real:</b> the prover, the evaluator and the old method are the repository's own files, run by Ruby {{ruby}} in WebAssembly. A script cut the rules down to {{cut}}, and a test proves that the cut answers like the original.</p>
+    <p><b>Invented:</b> the carriers, their rules, the applicants and the traffic. The building is one of 1930 that was moved while people worked in it.</p>
+    <p><b>Only drawn:</b> the lever. The real one is a row in a database, one for each broker and carrier, and the check and the step are one transaction. A <a href="https://github.com/vpetreski/underpin/tree/main/spec">model</a> tries every order in which that can go wrong.</p>
+  </div>
+</section>
+</main>
+<footer><p>No tracker, no cookie, no other server. After loading, this page works without a network. MIT licence. <a href="{{assets}}/licences.txt">Licences of Ruby, its WebAssembly runtime and the typefaces</a></p></footer>
+</div>
+</body>
+</html>
