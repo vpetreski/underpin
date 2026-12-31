@@ -20,6 +20,9 @@ class TokenExchangeTest < ActiveSupport::TestCase
     assert_error("invalid_scope") { exchange({ "scope" => "quotes:run policies:bind" }) }
     within(@agency) { Access::Agent.update_all(scopes: Access::Actor::SCOPES) }
     assert_error("invalid_scope") { exchange({ "scope" => "policies:bind" }) }
+    # Nobody gets such a token from us. If one existed, it would still not help.
+    strong = Access::Tokens.issue(@agency.actor, :agents, 60, scope: "policies:bind", may_act: { sub: @agency.client_id })
+    assert_error("invalid_scope") { exchange({ "subject_token" => strong, "scope" => "policies:bind" }) }
   end
 
   test "only for one audience, with a scope, without an actor of its own" do

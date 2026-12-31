@@ -121,7 +121,7 @@ unsealed = -> { in_harbor.("select count(*) from audit_entries e where not exist
 eventually("a seal on every entry of the audit", 10) { unsealed.call.zero? }
 sealed = in_harbor.("select count(*) from audit_seals")[0]["count"].to_i
 fail!("the audit is empty") unless sealed.positive?
-said = IO.popen(["bin/rails", "audit:verify"], &:read)
+said = IO.popen(["bin/rails", "audit:verify[harbor]"], &:read)
 fail!("audit:verify: #{said}") unless $?.success? && said.include?('"intact":true')
 step "the audit is in its chain, #{sealed} entries"
 

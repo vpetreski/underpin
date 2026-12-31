@@ -22,8 +22,10 @@ class CountingTest < ActiveSupport::TestCase
   end
 
   test "a request changes no count" do
-    write_comparison(@agency, :larkmoor, "equal")
-    refute(within(@agency) { Quoting::ShadowTally.exists?(rulebook:) })
+    nobody_counts do
+      write_comparison(@agency, :larkmoor, "equal")
+      refute(within(@agency) { Quoting::ShadowTally.exists?(rulebook:) })
+    end
     assert_equal 1, counted(@agency)[:requests]
   end
 
@@ -45,10 +47,9 @@ class CountingTest < ActiveSupport::TestCase
   end
 
   test "a job that is not the one who counts does not wait, a step of the switch does" do
-    write_comparison(@agency, :larkmoor, "equal")
     counter = nil
-    Agency.owner.transaction do |owner|
-      owner.exec("select pg_advisory_xact_lock(#{Quoting::Counting::LINE})")
+    nobody_counts do
+      write_comparison(@agency, :larkmoor, "equal")
       assert_operator seconds { thread { Quoting::CountJob.new.perform }.value }, :<, 1
       refute(within(@agency) { Quoting::ShadowTally.exists?(rulebook:) })
       counter = thread { Quoting::Counting.of(@agency.id) }
@@ -104,6 +105,14 @@ class CountingTest < ActiveSupport::TestCase
   end
 
   private
+
+  # A test beside this one counts for all agencies, so also for ours. While we hold the lock of the count, nobody does.
+  def nobody_counts
+    Agency.owner.transaction do |owner|
+      owner.exec("select pg_advisory_xact_lock(#{Quoting::Counting::LINE})")
+      yield
+    end
+  end
 
   def backend = ActiveRecord::Base.lease_connection.select_value("select pg_backend_pid()")
   def in_threads(list) = list.map { |one| thread { yield one } }.map(&:value)
