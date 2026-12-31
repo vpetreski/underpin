@@ -4,11 +4,12 @@ module Api
   module V2
     # Bearer tokens, problem+json (RFC 9457), and an Idempotency-Key on every POST. Described in openapi/v2.yaml.
     class BaseController < ActionController::API
-      STATUS = { unauthenticated: 401, forbidden: 403, not_found: 404, conflict: 409, invalid: 422 }.freeze
+      STATUS = { unauthenticated: 401, forbidden: 403, not_found: 404, conflict: 409, invalid: 422, unavailable: 503 }.freeze
       KEY = /\A[\x21-\x7e]{8,100}\z/
 
       before_action :authenticate
       rescue_from(Access::Refused) { |refused| problem(STATUS.fetch(refused.kind), refused.code, refused.message, field: refused.field) }
+      include WaitsNoLonger
       rescue_from(ActionDispatch::Http::Parameters::ParseError) { problem(400, :body_unreadable, "The body is not JSON.") }
 
       private

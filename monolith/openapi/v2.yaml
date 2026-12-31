@@ -140,6 +140,12 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
+        "503":
+          description: Somebody else is changing this at the moment. Retry-After says when to send the same request again
+          headers: { Retry-After: { schema: { type: string } } }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
   /applications/{id}/quotes:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -208,6 +214,12 @@ paths:
               schema: { $ref: "#/components/schemas/Problem" }
         "422":
           description: Invalid
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "503":
+          description: Somebody else is changing this at the moment. Retry-After says when to send the same request again
+          headers: { Retry-After: { schema: { type: string } } }
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }

@@ -2,8 +2,11 @@
 
 module Quoting
   # The shadow. The user's request leaves a mark on the decision it stores anyway, and nothing else; this job finds the
-  # marks later and asks the service then. So a slow or dead service can neither slow nor fail a request.
+  # marks later and asks the service then. So a slow or dead service can neither slow nor fail a request. It has workers of its
+  # own: when the service hangs they all wait for it, and prices, policies and the outbox go on.
   class CompareJob < Access::Job
+    queue_as :comparison
+
     BATCH = 50
     CLAIM = 60.seconds
 

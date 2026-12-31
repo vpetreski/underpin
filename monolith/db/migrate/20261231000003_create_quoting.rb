@@ -27,6 +27,7 @@ class CreateQuoting < ActiveRecord::Migration[8.1]
       t.string :reason, null: false
       t.string :rulebook, null: false
       t.jsonb :applicant, null: false
+      t.date :effective_on, null: false
       t.datetime :quoted_at
       t.datetime :superseded_at
       t.string :superseded_by
@@ -35,6 +36,10 @@ class CreateQuoting < ActiveRecord::Migration[8.1]
       t.datetime :created_at, null: false
       t.index %i[tenant_id application_id application_version carrier], unique: true, where: "superseded_at is null",
               name: "index_decisions_current"
+      t.index %i[tenant_id application_id]
+      # A step back finds what is still open, and the job after it what was taken back. Neither passes over the years before.
+      t.index %i[tenant_id carrier effective_on], where: "superseded_at is null and quoted_at is null", name: "index_decisions_open"
+      t.index %i[tenant_id carrier effective_on], where: "superseded_by = 'step_back'", name: "index_decisions_stepped_back"
       t.index %i[tenant_id id], where: "comparison = 'waiting'", name: "index_decisions_to_compare"
       t.check_constraint "outcome in ('accept', 'refer', 'decline', 'not_offered', 'needs_answer')", name: "decisions_outcome"
       t.check_constraint "comparison in ('none', 'waiting', 'done')", name: "decisions_comparison"

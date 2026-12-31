@@ -38,6 +38,19 @@ module Doors
     response.parsed_body
   end
 
+  # Somebody else has the row of a switch and does not let go.
+  def while_the_switch_is_held(agency, carrier)
+    within(agency) { Quoting::SwitchRow.insert({ tenant_id: agency.id, carrier: }, unique_by: %i[tenant_id carrier]) }
+    ActiveRecord::Base.lease_connection.execute("set lock_timeout = 200")
+    Agency.owner.transaction do |owner|
+      owner.exec_params("select set_config('app.tenant', $1, true)", [agency.id.to_s])
+      owner.exec_params("select from switches where carrier = $1 for update", [carrier])
+      yield
+    end
+  ensure
+    ActiveRecord::Base.lease_connection.execute("set lock_timeout = 3000")
+  end
+
   def sign_in(agency, email: agency.email)
     post "/sign_in", params: { agency: agency.slug, email:, password: Agency::PASSWORD, authenticity_token: csrf("/sign_in") }
     assert_redirected_to "/"

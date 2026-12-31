@@ -76,6 +76,14 @@ class CarriersTest < ActiveSupport::TestCase
     assert_equal ["withdrawn"], within(@agency) { Quoting::QuoteRow.where(application_id: fresh.id).ids }.map { |id| Quoting::Quotes.find(@agency.actor, id).status }
   end
 
+  test "a list of quotes loads its application once" do
+    make_quotes(@agency, @application)
+    loaded = 0
+    count = ->(event) { loaded += 1 if event.payload[:sql].include?('FROM "applications"') }
+    ActiveSupport::Notifications.subscribed(count, "sql.active_record") { assert_equal 6, quotes_of(@agency, @application).size }
+    assert_equal 1, loaded
+  end
+
   test "a referral has no price" do
     quote = make_quotes(@agency, make_application(@agency)).fetch("dunmarrow")
     assert_equal ["bindable", true], [quote.status, quote.premium.positive?]

@@ -3,7 +3,7 @@
 module Access
   # A "no" that the caller may read. Every door turns it into its own words.
   class Refused < StandardError
-    KINDS = %i[unauthenticated forbidden not_found conflict invalid].freeze
+    KINDS = %i[unauthenticated forbidden not_found conflict invalid unavailable].freeze
 
     attr_reader :kind, :code, :field
 

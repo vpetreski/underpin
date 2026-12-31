@@ -71,18 +71,19 @@ module Quoting
           asks = plan.state == "service" || (plan.state == "canary" && canary?(application.id))
           compared = asks && !service_down ? Compared.ask(legacy, plan.rulebook, plan.evaluator_source, facts) : nil
           service_down ||= compared&.failed?
-          [plan.carrier, result(plan, legacy, compared, asks)]
+          [plan.carrier, result(plan, legacy, compared)]
         end
       end
 
-      # In the canary the legacy answer wins a disagreement: it is the one that was promised. In `service` the service
-      # answers, and the legacy code stands in only when the service does not. Its answer is stored with its own rulebook,
-      # because the carrier may be at a later one. Such a later one is not compared: it is meant to differ.
-      def result(plan, legacy, compared, asks)
-        answer = plan.state == "service" && compared&.service
+      # In the canary the service answers where both agree; where they do not, the legacy answer wins: it is the one that was
+      # promised. In `service` the service answers, and the legacy code stands in only when the service does not. Its answer is
+      # stored with its own rulebook, because the carrier may be at a later one. Such a later one is not compared: it is meant to
+      # differ. Whoever was not asked in the canary, because it was not chosen or the service was already silent, is compared later.
+      def result(plan, legacy, compared)
+        answer = compared&.service if plan.state == "service" || compared&.result == "equal"
         compared = nil unless plan.rulebook == Rulebook.legacy_id
         comparison = if compared then "done"
-        elsif plan.state == "shadow" || (plan.state == "canary" && !asks) then "waiting"
+        elsif %w[shadow canary].include?(plan.state) then "waiting"
         else "none"
         end
         Result.new(answer: answer || legacy, rulebook: answer ? plan.rulebook : Rulebook.legacy_id, comparison:, compared:)
@@ -106,7 +107,7 @@ module Quoting
         DecisionRow.insert(
           { tenant_id: Access::Tenancy.current!, application_id: application.id, application_version: application.version, carrier:,
             outcome: result.answer.outcome, field: result.answer.field, reason: result.answer.reason, rulebook: result.rulebook,
-            applicant: application.applicant(carrier:, quoted_on: today), comparison: result.comparison, created_at: Time.current },
+            applicant: application.applicant(carrier:, quoted_on: today), effective_on: application.effective_on, comparison: result.comparison, created_at: Time.current },
           unique_by: :index_decisions_current, returning: :id
         ).rows.flatten.first
       end

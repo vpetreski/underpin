@@ -38,7 +38,7 @@ jobs:
   image: monolith
   replicas: 2
   command: [bin/jobs]
-  # It runs four processes: one that watches, one that hands out, one that works, one that keeps the calendar.
+  # It runs five processes: one that watches, one that hands out, one that works, one that compares, one that keeps the calendar.
   resources:
     requests: { cpu: 250m, memory: 1Gi }
     limits: { cpu: "1", memory: 1Gi }

@@ -20,8 +20,7 @@ module Quoting
       request = Access::Tenancy.within(tenant_id) { QuoteRequest.find(payload.fetch("quote_request_id")) }
       return unless request.status == "waiting"
 
-      # The decision may have been taken back since the quote was asked for.
-      decision = Decisions.ensure(tenant_id, request.application_id, carriers: [request.carrier]).fetch(request.carrier)
+      decision = decide(tenant_id, request)
       asked = Access::Tenancy.within(tenant_id) { ask(request, decision) }
       return if asked.nil?
 
@@ -32,8 +31,16 @@ module Quoting
 
     private
 
+    # The decision may have been taken back since the quote was asked for. => nil when nobody can decide any more, because the
+    # policy would start in the past by now
+    def decide(tenant_id, request)
+      Decisions.ensure(tenant_id, request.application_id, carriers: [request.carrier]).fetch(request.carrier)
+    rescue Access::Refused
+      nil
+    end
+
     def ask(request, decision)
-      wanted = decision.application_version == request.application_version && decision.answer.quotable?
+      wanted = decision && decision.application_version == request.application_version && decision.answer.quotable?
       return request.update!(status: "withdrawn") && nil unless wanted
 
       QuoteRequest.where(id: request.id).update_all("attempts = attempts + 1")

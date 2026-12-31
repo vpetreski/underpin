@@ -28,6 +28,13 @@ class V1FrozenTest < ActionDispatch::IntegrationTest
     Quoting::Engines.legacy = ->(facts) { %i[outcome field reason].zip(SAYS.fetch(facts.carrier)).to_h }
   end
 
+  # Not in the frozen files: until now a row that was held for too long gave a page of HTML with the status 500.
+  test "a switch that is held for too long is an error with a number, as every other" do
+    id = v1(:post, "submissions", @token, submission: SUBMISSION.merge(EffDate: @starts)).fetch("SubmissionID")
+    said = while_the_switch_is_held(@agency, "larkmoor") { v1(:post, "submissions/#{id}/get_quotes", @token) }
+    assert_equal [200, false, "E503", "1"], [response.status, *said.values_at("success", "error_code"), response.headers["Retry-After"]]
+  end
+
   test "the whole life of a submission, byte for byte" do
     id = v1(:post, "submissions", @token, submission: SUBMISSION.merge(EffDate: @starts)).fetch("SubmissionID")
     frozen "create"

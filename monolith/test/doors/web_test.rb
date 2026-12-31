@@ -26,6 +26,16 @@ class WebTest < ActionDispatch::IntegrationTest
     assert_select "strong", "Bound"
   end
 
+  test "a switch that is held for too long is a page that says so" do
+    sign_in(@agency)
+    page = "/applications/#{make_application(@agency).id}"
+    token = form_token(page, "form[action='#{page}/quotes']")
+    while_the_switch_is_held(@agency, "larkmoor") { post "#{page}/quotes", params: { authenticity_token: token } }
+    assert_response :service_unavailable
+    assert_equal "1", response.headers["Retry-After"]
+    assert_select ".refused p", /Try again/
+  end
+
   test "a bind without the form's own token is refused" do
     sign_in(@agency)
     quote = make_quotes(@agency, make_application(@agency)).fetch("larkmoor")

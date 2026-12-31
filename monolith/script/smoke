@@ -9,6 +9,7 @@ require "digest"
 require "json"
 require "net/http"
 require "openssl"
+require "pg"
 require "fileutils"
 require "securerandom"
 
@@ -44,8 +45,10 @@ only_web = { "TOKEN_SIGNING_KEY" => OpenSSL::PKey::EC.generate("prime256v1").to_
 
 seeded = IO.popen({ "DATABASE_USER" => "underpin_owner", "DATABASE_PASSWORD" => ENV.fetch("OWNER_PASSWORD") }, ["bin/rails", "db:seed"], &:read)
 harbor = JSON.parse(seeded.lines.find { |line| line.include?('"harbor"') } || fail!("no seeds: #{seeded}"))
-children = { web: ["bin/rails", "server", "-b", "127.0.0.1"], jobs: ["bin/jobs"], appetite: ["puma", "-b", "tcp://127.0.0.1:7510", "-t", "2:4", "#{ROOT}/appetite/config.ru"] }.map { |name, command| spawn(name == :web ? only_web : {}, *command, out: "tmp/smoke-#{name}.log", err: %i[child out]) }
-at_exit { children.each { |pid| Process.kill("TERM", pid) } }
+children = { web: ["bin/rails", "server", "-b", "127.0.0.1"], jobs: ["bin/jobs"], appetite: ["puma", "-b", "tcp://127.0.0.1:7510", "-t", "2:4", "#{ROOT}/appetite/config.ru"] }.to_h do |name, command|
+  [name, spawn(name == :web ? only_web : {}, *command, out: "tmp/smoke-#{name}.log", err: %i[child out])]
+end
+at_exit { children.each_value { |pid| %w[CONT TERM].each { |signal| Process.kill(signal, pid) } } }
 eventually("the server") { ask("Get", "/up").code == "200" rescue false }
 eventually("the appetite service") { Net::HTTP.get_response(URI("#{APPETITE}/readyz")).code == "200" rescue false }
 step "Puma, Solid Queue and the real appetite service are up"
@@ -105,4 +108,28 @@ fail!("mismatches: #{seen}") unless seen["mismatches"].zero?
 back = switch.("back", "harbor", "dunmarrow", "shadow").first
 fail!("the step back: #{back}") unless back&.fetch("state") == "legacy"
 step "the shadow compared #{seen["requests"]} requests, then one step back"
+
+# A stopped process still takes connections and never answers. With 400 comparisons to make, all workers of the comparison
+# wait for it, half a second each time.
+database = PG.connect(host: ENV.fetch("DATABASE_HOST"), dbname: "underpin", user: "underpin_owner", password: ENV.fetch("OWNER_PASSWORD"))
+in_harbor = lambda do |sql|
+  database.transaction do
+    database.exec("select set_config('app.tenant', (select id::text from tenants where slug = 'harbor'), true)")
+    database.exec(sql)
+  end
+end
+Process.kill("STOP", children[:appetite])
+in_harbor.("insert into decisions (tenant_id, application_id, application_version, carrier, outcome, reason, rulebook, applicant, effective_on, superseded_at, comparison, created_at)
+            select tenant_id, application_id, application_version, carrier, outcome, reason, rulebook, applicant, effective_on, now(), 'waiting', now()
+            from (select * from decisions where carrier = 'dunmarrow' order by id limit 1) one, generate_series(1, 400)")
+claimed = -> { in_harbor.("select count(*) from decisions where comparison = 'waiting' and claimed_at is not null")[0]["count"].to_i }
+# Each worker takes 50 at a time and needs 25 seconds for them.
+eventually("four busy workers") { claimed.call > 150 }
+id = v2.("Post", "applications", agent, restaurant.merge(line: "bop")).last.fetch("id")
+v2.("Post", "applications/#{id}/quotes", agent, {})
+asked = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+eventually("a quote while the service hangs", 10) { v2.("Get", "applications/#{id}/quotes", person).last.fetch("quotes").any? }
+took = Process.clock_gettime(Process::CLOCK_MONOTONIC) - asked
+fail!("the comparisons were not in the way") unless claimed.call.positive?
+step "the appetite service hangs, #{claimed.call} comparisons wait for it, and a quote came after #{took.round(1)} s"
 puts "smoke: ok"
