@@ -60,8 +60,9 @@ module Intake
       def get(id) = snapshot(Submission.find_by(id:) || missing!)
       def hold(id) = snapshot(Submission.lock.find_by(id:) || missing!)
       def hold_shared(id) = snapshot(Submission.lock("for share").find_by(id:) || missing!)
-      # A query for a condition of theirs: id and version of every application that is not bound.
-      def open_versions = Submission.where(closed_at: nil).select(:id, :version)
+      # A query for a condition of theirs: the version of the application in that column, if it is not bound. It names one
+      # application, so that PostgreSQL looks each up by its number and never chooses to read them all.
+      def open_version_of(column) = Submission.where(closed_at: nil).where(Submission.arel_table[:id].eq(column)).select(:version)
       def close(id) = Submission.where(id:).update_all(closed_at: Time.current)
 
       private
