@@ -1,0 +1,127 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Every check of infra/, from one place. Results go to standard output as JSON, one key per check; progress to standard error.
+#
+#   infra/run fast                    formatting, terraform test, the chart, and every planted mistake; needs no Docker
+#   infra/run lambda [IMAGE BODY]     the appetite image with the start command Terraform gives it, in the Lambda emulator
+#   infra/run kind                    install, upgrade, break, roll back and remove the chart on a throwaway cluster
+#   infra/run clean                   remove what an interrupted run left behind
+
+require "etc"
+require "time"
+require_relative "test/shared"
+require_relative "test/chart_rules"
+require_relative "test/faults"
+require_relative "test/kind_drill"
+require_relative "test/lambda_image"
+
+TERRAFORM = File.join(Shared::INFRA, "terraform")
+# Modules and providers are found relative to the working directory, so one initialised folder serves every copy.
+TERRAFORM_ENV = {
+  "TF_DATA_DIR" => File.join(Shared::CACHE, "terraform"), "TF_IN_AUTOMATION" => "1", "CHECKPOINT_DISABLE" => "1",
+  # Mocked providers ask nobody. If something ever did, it must not find an account.
+  "AWS_ACCESS_KEY_ID" => nil, "AWS_SECRET_ACCESS_KEY" => nil, "AWS_SESSION_TOKEN" => nil, "AWS_PROFILE" => nil,
+  "AWS_SHARED_CREDENTIALS_FILE" => "/dev/null", "AWS_CONFIG_FILE" => "/dev/null", "AWS_EC2_METADATA_DISABLED" => "true"
+}.freeze
+
+def terraform(*arguments, chdir: TERRAFORM) = Shared.run("terraform", *arguments, env: TERRAFORM_ENV, chdir: chdir)
+
+def in_parallel(items, &work)
+  queue = Queue.new(items.each_with_index.to_a).close
+  results = Array.new(items.size)
+  Array.new([Etc.nprocessors / 2, 2].max) do
+    Thread.new { while (item, index = queue.pop) do results[index] = work.call(item) end }
+  end.each(&:join)
+  results
+end
+
+# Files that write their own IAM policy. Each hands it out as `policy`, and the least_privilege test reads all of them.
+POLICY_FILES = %w[modules/function/main.tf modules/identity/main.tf modules/registry/main.tf].freeze
+
+def terraform_check
+  writers = Dir.glob("**/*.tf", base: TERRAFORM).select do |file|
+    File.read(File.join(TERRAFORM, file)).match?(/resource "aws_iam_(role_policy|policy|user\w*|group\w*|access_key)" |inline_policy/)
+  end
+  unknown = writers - POLICY_FILES
+  raise Shared::Failed, "WILDCARD: no test reads the policies in #{unknown.join(", ")}" if unknown.any?
+
+  terraform("fmt", "-check", "-recursive", "-diff")
+  terraform("validate", "-no-color")
+  output = terraform("test", "-no-color")
+  { passed: output[/(\d+) passed/, 1].to_i }
+end
+
+def chart_check
+  chart = File.join(Shared::INFRA, "chart")
+  Shared.run(Shared.helm, "lint", chart, "--strict", "--values", ChartRules::VALUES)
+  broken = ChartRules.broken(chart)
+  raise Shared::Failed, broken.join("\n") if broken.any?
+
+  {}
+end
+
+def fault_check
+  missed = in_parallel(Faults::TERRAFORM + Faults::CHART) do |fault|
+    Faults.plant(fault) do |folder|
+      complaint = fault.test ? terraform_complaint(fault, folder) : chart_complaint(folder)
+      "#{fault.file}: #{fault.to.strip.inspect} is not caught as #{fault.caught_by}: #{complaint.lines.last(5).join}" unless complaint.include?(fault.caught_by)
+    end
+  end.compact
+  raise Shared::Failed, missed.join("\n") if missed.any?
+
+  { caught: Faults::TERRAFORM.size + Faults::CHART.size }
+end
+
+def terraform_complaint(fault, folder)
+  terraform("test", "-no-color", "-filter=tests/#{fault.test}.tftest.hcl", chdir: File.join(folder, "terraform"))
+  ""
+rescue Shared::Failed => error
+  error.message
+end
+
+def chart_complaint(folder)
+  ChartRules.broken(File.join(folder, "chart")).join("\n")
+rescue Shared::Failed => error
+  error.message
+end
+
+def check(name)
+  started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  facts = begin
+    { pass: true }.merge(yield)
+  rescue Shared::Failed, SystemCallError => error
+    { pass: false, error: error.message }
+  end
+  facts[:command] = "infra/run #{ARGV.join(" ")}"
+  facts[:at] = Time.now.utc.iso8601
+  facts[:seconds] = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).round(1)
+  warn "#{facts[:pass] ? "pass" : "FAIL"} #{name} #{facts[:seconds]} s#{"\n#{facts[:error]}" if facts[:error]}"
+  { name => facts }
+end
+
+results =
+  case ARGV.first
+  when "fast"
+    Shared.helm
+    terraform("init", "-backend=false", "-input=false", "-lockfile=readonly", "-no-color")
+    checks = { "infra_terraform" => :terraform_check, "infra_chart" => :chart_check, "infra_faults" => :fault_check }
+    checks.map { |name, work| Thread.new { check(name) { send(work) } } }.map(&:value).reduce(:merge)
+  when "lambda"
+    check("infra_lambda") { LambdaImage.check(*ARGV.drop(1)) }
+  when "kind"
+    check("infra_kind") do
+      steps = KindDrill.new.call
+      # The deliberate outage proves the counter and is not part of the count.
+      counted = steps.except(:outage_is_seen).values
+      { pass: steps.values.all? { |step| step[:pass] }, requests: counted.sum { |step| step["requests"].to_i },
+        failed: counted.sum { |step| step["failed"].to_i }, steps: steps }
+    end
+  when "clean"
+    check("infra_clean") { KindDrill.clean.then { {} } }
+  else
+    abort File.readlines(__FILE__).drop(3).take_while { |line| line.start_with?("#") || line.strip.empty? }.map { |line| line.delete_prefix("#").delete_prefix(" ") }.join
+  end
+
+puts JSON.pretty_generate(results)
+exit results.values.all? { |result| result[:pass] } ? 0 : 1

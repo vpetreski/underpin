@@ -1,0 +1,57 @@
+{{- /* Nothing in this namespace may talk to anything, except what the policies after this one name. */ -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-all
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# The appetite service answers the monolith and starts no connection of its own.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: appetite
+spec:
+  podSelector:
+    matchLabels: {{- include "underpin.labels" (dict "root" $ "name" "appetite") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range $name := list "web" "jobs" }}
+        - podSelector:
+            matchLabels: {{- include "underpin.labels" (dict "root" $ "name" $name) | nindent 14 }}
+        {{- end }}
+      ports: [{ protocol: TCP, port: {{ .Values.appetite.port }} }]
+{{- range $name := list "web" "jobs" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  podSelector:
+    matchLabels: {{- include "underpin.labels" (dict "root" $ "name" $name) | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  {{- if and (eq $name "web") $.Values.web.allowFrom }}
+  ingress:
+    - from: {{- toYaml $.Values.web.allowFrom | nindent 8 }}
+      ports: [{ protocol: TCP, port: {{ $.Values.web.port }} }]
+  {{- end }}
+  egress:
+    {{- include "underpin.egress.dns" $ | nindent 4 }}
+    {{- include "underpin.egress.database" $ | nindent 4 }}
+    - to:
+        - podSelector:
+            matchLabels: {{- include "underpin.labels" (dict "root" $ "name" "appetite") | nindent 14 }}
+      ports: [{ protocol: TCP, port: {{ $.Values.appetite.port }} }]
+    {{- if hasPrefix "arn:" $.Values.appetiteUrl }}
+    # Lambda has no fixed address: HTTPS to anywhere public, and the agent on the node that hands out the pod's AWS identity.
+    - to:
+        - ipBlock: { cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16] }
+      ports: [{ protocol: TCP, port: 443 }]
+    - to:
+        - ipBlock: { cidr: 169.254.170.23/32 }
+      ports: [{ protocol: TCP, port: 80 }]
+    {{- end }}
+{{- end }}
