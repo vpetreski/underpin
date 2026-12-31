@@ -44,7 +44,7 @@ The list was true. It compared the two rulebooks, with X on both sides, so it sh
 
 The model could not find this. It had no action for a change of the rulebook, although its page named the method that does it.
 
-**Repair:** the switch refuses a list that was made with another evaluator than the one the company was moved to. A new evaluator comes in by a step back and forward again, with the proof of the move and with its own traffic. And when the move is not equal, no list for a later repair is written, and the old ones are removed. The model now has the action, and a variant without this check fails after 15 steps.
+**Repair:** the switch refuses a list that was made with another evaluator than the one the company was moved to. A new evaluator comes in only by going back to `legacy` and climbing again, with the proof of the move and with its own traffic. And when the move is not equal, no list for a later repair is written, and the old ones are removed. The model now has the action, and a variant without this check fails after 15 steps.
 
 ## Why a review of the page did not find the first two
 

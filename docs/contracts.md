@@ -85,7 +85,7 @@ the service. The check and the step are one transaction. `spec/` holds the model
   the pinned one is a failed answer.
 - **The first move changes no answer.** It goes to rulebook v01, which is what the old method does, and needs `equal: true`.
 - **A later rulebook may change answers.*** From one version to the next, on a route in `service`: the certificate lists the regions whose answer changes, and a named person has approved the digest of exactly that list and its summary. Both are in the audit. The evaluator stays: if the certificate was made with another one than the route is pinned to, the answer is
-  `another_evaluator`. A route gets a new evaluator by a step back and forward again.
+  `another_evaluator`. A route gets a new evaluator by going back to `legacy` and climbing again: only there is it pinned anew, and only then do its answers count.
 - **Who may.** Only a person with the role `operator`, signed in at that moment, moves the switch, in either direction. Only a person with the role `rules_approver` approves a changed list. Whoever moves the switch to a changed
   rulebook is not the one approver of its list: it takes two people. An agent has no role. A refusal is in the audit.
 - **What is stored** with an application is the answer and the rulebook id, not the route. An answer of the old method is stored with the id of v01.

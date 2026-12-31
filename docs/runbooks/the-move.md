@@ -51,6 +51,7 @@ This is the weakest part of the design. Changes of the evaluator are rare, becau
 | `too_silent` | the service did not answer one of the last 1,000 requests in time. Repair it, then wait |
 | `changes_not_approved` | nobody has signed whose answers change |
 | `second_person_needed` | you signed the list yourself. Somebody else signs it, or somebody else moves the switch |
+| `another_evaluator` | the list was made with another version of the service than the one this carrier was moved to. See "A new version of the service" |
 | `role_missing` | you are signed in, but you are no operator |
 | `moved_meanwhile` | somebody else moved it, or its rulebook, since you looked |
 

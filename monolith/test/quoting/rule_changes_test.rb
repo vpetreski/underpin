@@ -94,12 +94,13 @@ class RuleChangesTest < ActionDispatch::IntegrationTest
     assert_equal ["another_evaluator"], refusals("switch.move")
     assert_equal [rulebook, "e" * 64], within(@agency) { Quoting::SwitchRow.find_by!(carrier: "larkmoor").then { |row| [row.rulebook, row.evaluator_source] } }
 
-    # The way there: the proof of the move for the new evaluator, and its own traffic.
+    # The way there: the proof of the move for the new evaluator, down to where it is pinned anew, and its own traffic.
     write_certificate(evaluator_source: "f" * 64)
-    Quoting::Switch.back!(operator(@agency), :larkmoor, from: "service")
-    assert_refused(:bound_too_high) { Quoting::Switch.forward!(operator(@agency), :larkmoor, from: "canary") }
+    %w[service canary shadow].each { |state| Quoting::Switch.back!(operator(@agency), :larkmoor, from: state) }
+    Quoting::Switch.forward!(operator(@agency), :larkmoor, from: "legacy")
+    assert_refused(:bound_too_high) { Quoting::Switch.forward!(operator(@agency), :larkmoor, from: "shadow") }
     add_evidence(@agency, :larkmoor, evaluator_source: "f" * 64)
-    Quoting::Switch.forward!(operator(@agency), :larkmoor, from: "canary")
+    %w[shadow canary].each { |state| Quoting::Switch.forward!(operator(@agency), :larkmoor, from: state) }
     assert_equal @next, change.rulebook
   end
 
