@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["images", "database"],
+  "properties": {
+    "runAsUser": { "type": "integer", "minimum": 1 },
+    "images": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/image" }
+    },
+    "database": {
+      "type": "object",
+      "required": ["host"],
+      "properties": { "host": { "type": "string", "minLength": 1 } }
+    }
+  },
+  "$defs": {
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "digest"],
+      "properties": {
+        "repository": { "type": "string", "minLength": 1, "pattern": "^[^@]+$" },
+        "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+      }
+    }
+  }
+}

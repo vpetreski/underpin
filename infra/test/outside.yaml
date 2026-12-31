@@ -1,0 +1,14 @@
+# What is around the platform: a database, a person who works, and a pod that has no business here.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: outside
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: database
+  namespace: outside
+spec:
+  selector: { role: database }
+  ports: [{ port: 5432 }]

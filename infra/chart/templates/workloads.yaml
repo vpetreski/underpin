@@ -1,0 +1,94 @@
+{{- range $name := list "web" "jobs" "appetite" }}
+{{- $values := index $.Values $name }}
+{{- $context := dict "root" $ "name" $name }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  labels: {{- include "underpin.labels" $context | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "underpin.labels" $context | nindent 4 }}
+spec:
+  replicas: {{ $values.replicas }}
+  revisionHistoryLimit: 5
+  {{- if not $values.port }}
+  # Nothing can be asked over a port, so a new pod counts only after it has stayed up. If one of its processes dies, the
+  # first one starts it again; if the first one dies, Kubernetes does.
+  minReadySeconds: 15
+  {{- end }}
+  # A new pod must be ready before an old one goes.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: {{- include "underpin.labels" $context | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "underpin.labels" $context | nindent 8 }}
+    spec:
+      {{- include "underpin.pod" $context | nindent 6 }}
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        {{- range $key := list "topology.kubernetes.io/zone" "kubernetes.io/hostname" }}
+        - maxSkew: 1
+          topologyKey: {{ $key }}
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{- include "underpin.labels" $context | nindent 14 }}
+          matchLabelKeys: [pod-template-hash]
+        {{- end }}
+      containers:
+        - {{- include "underpin.container" $context | nindent 10 }}
+          {{- if $values.port }}
+          ports:
+            - { name: http, containerPort: {{ $values.port }} }
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # The pod keeps serving while the rest of the cluster learns that it is leaving. Only then does it get SIGTERM.
+          lifecycle:
+            preStop:
+              sleep: { seconds: 10 }
+          {{- end }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels: {{- include "underpin.labels" $context | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  # A pod that is not ready protects nobody. Without this a broken release could block every node from being drained.
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector:
+    matchLabels: {{- include "underpin.labels" $context | nindent 6 }}
+{{- if $values.port }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "underpin.labels" $context | nindent 4 }}
+spec:
+  selector: {{- include "underpin.labels" $context | nindent 4 }}
+  ports:
+    - { name: http, port: 80, targetPort: http }
+{{- end }}
+{{- end }}

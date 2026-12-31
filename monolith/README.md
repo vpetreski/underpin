@@ -33,6 +33,8 @@ What a pack shows to the others lies in its `app/public`. Packwerk refuses every
 
 ## Settings
 
+`/healthz` says that the process answers, `/readyz` (and `/up`) that it reaches the database.
+
 | Variable | Meaning |
 |---|---|
 | `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USER`, `DATABASE_PASSWORD` | migrations run as `underpin_owner`, everything else as `underpin_app`; `db/roles.sql` makes both |

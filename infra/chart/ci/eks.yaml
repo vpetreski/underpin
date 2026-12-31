@@ -1,0 +1,40 @@
+# What `terraform output helm_values` prints for a stand-in account. The Terraform test fails when the two differ.
+images:
+  monolith:
+    repository: 111122223333.dkr.ecr.us-east-1.amazonaws.com/underpin/mock
+    digest: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  appetite:
+    repository: 111122223333.dkr.ecr.us-east-1.amazonaws.com/underpin/mock
+    digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+database:
+  host: underpin.mock.us-east-1.rds.amazonaws.com
+  peers:
+    - ipBlock: { cidr: 10.20.240.0/24 }
+    - ipBlock: { cidr: 10.20.241.0/24 }
+aws:
+  region: us-east-1
+  secrets:
+    web:
+      - name: app
+        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:app-AAAAAA
+        env: { DATABASE_USER: username, DATABASE_PASSWORD: password }
+      - name: rails
+        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:rails-AAAAAA
+        env: { SECRET_KEY_BASE: secret_key_base }
+      - name: tokens
+        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:tokens-AAAAAA
+        env: { TOKEN_SIGNING_KEY: private_key }
+    jobs:
+      - name: app
+        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:app-AAAAAA
+        env: { DATABASE_USER: username, DATABASE_PASSWORD: password }
+      - name: rails
+        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:rails-AAAAAA
+        env: { SECRET_KEY_BASE: secret_key_base }
+    migrate:
+      - name: owner
+        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:owner-AAAAAA
+        env: { DATABASE_USER: username, DATABASE_PASSWORD: password }
+      - name: rails
+        arn: arn:aws:secretsmanager:us-east-1:111122223333:secret:rails-AAAAAA
+        env: { SECRET_KEY_BASE: secret_key_base }

@@ -1,0 +1,62 @@
+# The user inside both images.
+runAsUser: 10001
+
+# By digest only; values.schema.json refuses anything else. `terraform output helm_values` prints these.
+images:
+  monolith: { repository: "", digest: "" }
+  appetite: { repository: "", digest: "" }
+
+database:
+  host: ""
+  sslMode: require
+  # NetworkPolicy peers that are the database.
+  peers: []
+
+# Where the monolith asks for decisions. Empty: the appetite pods. An https address opens port 443 to the internet for it.
+appetiteUrl: ""
+
+# Each monolith workload reads its credentials from the Kubernetes secret `underpin-WORKLOAD`. With `aws.secrets` the Secrets
+# Store driver fills it from Secrets Manager with that workload's own AWS identity; otherwise create it yourself.
+aws:
+  region: ""
+  secrets: {}
+
+web:
+  image: monolith
+  replicas: 2
+  port: 3000
+  command: []
+  # The names people use for the site. Empty: any name.
+  hosts: []
+  # NetworkPolicy peers that may open a connection, for example the load balancer. Empty: nobody.
+  allowFrom: []
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { cpu: "1", memory: 512Mi }
+
+jobs:
+  image: monolith
+  replicas: 2
+  command: [bin/jobs]
+  # It runs four processes: one that watches, one that hands out, one that works, one that keeps the calendar.
+  resources:
+    requests: { cpu: 250m, memory: 1Gi }
+    limits: { cpu: "1", memory: 1Gi }
+
+appetite:
+  image: appetite
+  replicas: 2
+  port: 8080
+  command: []
+  resources:
+    requests: { cpu: 100m, memory: 192Mi }
+    limits: { cpu: "1", memory: 192Mi }
+
+migrate:
+  image: monolith
+  command: [bin/rails, "db:migrate"]
+  # Seconds before a migration that hangs stops the release.
+  deadline: 600
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { cpu: "1", memory: 512Mi }
