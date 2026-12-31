@@ -1,0 +1,102 @@
+# frozen_string_literal: true
+
+module Quoting
+  # One current decision per application and carrier: the answer and the rulebook, not the way it came.
+  module Decisions
+    CANARY_PERCENT = 10
+    TRIES = 3
+
+    Decision = Data.define(:id, :carrier, :answer, :rulebook, :application_version)
+    Plan = Data.define(:carrier, :state, :switch_version, :rulebook, :evaluator_source)
+    Result = Data.define(:answer, :rulebook, :comparison, :compared)
+
+    class << self
+      # => { "larkmoor" => Decision, ... }. Asks only for what is not decided yet. No transaction is open while the
+      # service is asked, so before the answer is stored the application and the switch are looked at again.
+      def ensure(tenant_id, application_id, carriers: Appetite::Fields::CARRIERS)
+        carriers = carriers.map(&:to_s)
+        TRIES.times do
+          application, decided, plans = Access::Tenancy.within(tenant_id) { read(application_id, carriers) }
+          return decided if plans.empty?
+
+          today = Time.current.to_date
+          if application.effective_on < today
+            raise Access::Refused.new(:conflict, :effective_date_passed, "The policy would start in the past. Change effective_on.")
+          end
+          results = answer_all(application, plans, today)
+          Access::Tenancy.within(tenant_id) { store(application, plans, results, today) }
+        end
+        raise Access::Refused.new(:conflict, :busy, "The application changed while it was decided. Try again.")
+      end
+
+      private
+
+      def read(application_id, carriers)
+        application = Intake::Applications.get(application_id)
+        rows = DecisionRow.where(application_id:, application_version: application.version, carrier: carriers).order(:id).to_a
+        current, old = rows.partition { |row| row.superseded_at.nil? }
+        decided = current.to_h { |row| [row.carrier, to_decision(row)] }
+        stepped_back = old.select { |row| row.superseded_by == "step_back" }.map(&:carrier)
+        switches = SwitchRow.where(carrier: carriers).index_by(&:carrier)
+        plans = (carriers - decided.keys).map { |carrier| plan(carrier, switches[carrier], stepped_back.include?(carrier)) }
+        [application, decided, plans]
+      end
+
+      # An application that was decided again after a step back is decided by the legacy code, whatever the switch says.
+      def plan(carrier, row, stepped_back)
+        state = row && !stepped_back ? row.state : "legacy"
+        Plan.new(carrier:, state:, switch_version: row&.version, rulebook: row&.rulebook || Rulebook.current_id, evaluator_source: row&.evaluator_source)
+      end
+
+      def answer_all(application, plans, today)
+        service_down = false
+        plans.to_h do |plan|
+          facts = Appetite::Facts.derive(application.applicant(carrier: plan.carrier, quoted_on: today))
+          legacy = Answer.from(Engines.legacy.call(facts))
+          asks = plan.state == "service" || (plan.state == "canary" && canary?(application.id))
+          compared = asks && !service_down ? Compared.ask(legacy, plan.rulebook, plan.evaluator_source, facts) : nil
+          service_down ||= compared&.failed?
+          [plan.carrier, result(plan, legacy, compared, asks)]
+        end
+      end
+
+      # In the canary the legacy answer wins a disagreement: it is the one that was promised. In `service` the service
+      # answers, and the legacy code stands in only when the service does not.
+      def result(plan, legacy, compared, asks)
+        answer = plan.state == "service" && compared&.service ? compared.service : legacy
+        comparison = if compared then "done"
+        elsif plan.state == "shadow" || (plan.state == "canary" && !asks) then "waiting"
+        else "none"
+        end
+        Result.new(answer:, rulebook: plan.rulebook, comparison:, compared:)
+      end
+
+      def canary?(application_id) = Digest::SHA256.hexdigest(application_id.to_s).to_i(16) % 100 < CANARY_PERCENT
+
+      def store(application, plans, results, today)
+        return unless Intake::Applications.hold_shared(application.id).version == application.version
+
+        plans.sort_by(&:carrier).each do |plan|
+          next unless SwitchRow.lock("for share").where(carrier: plan.carrier).pick(:version) == plan.switch_version
+
+          result = results.fetch(plan.carrier)
+          id = insert(application, plan.carrier, result, today)
+          result.compared.record(id, plan.carrier, plan.rulebook) if id && result.compared
+        end
+      end
+
+      def insert(application, carrier, result, today)
+        DecisionRow.insert(
+          { tenant_id: Access::Tenancy.current!, application_id: application.id, application_version: application.version, carrier:,
+            outcome: result.answer.outcome, field: result.answer.field, reason: result.answer.reason, rulebook: result.rulebook,
+            applicant: application.applicant(carrier:, quoted_on: today), comparison: result.comparison, created_at: Time.current },
+          unique_by: :index_decisions_current, returning: :id
+        ).rows.flatten.first
+      end
+
+      def to_decision(row)
+        Decision.new(id: row.id, carrier: row.carrier, answer: row.answer, rulebook: row.rulebook, application_version: row.application_version)
+      end
+    end
+  end
+end

@@ -1,0 +1,76 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class CarriersTest < ActiveSupport::TestCase
+  setup do
+    @agency = make_agency
+    @application = make_application(@agency)
+  end
+
+  test "six carriers that time out, answer twice and correct themselves give six quotes" do
+    quotes = make_quotes(@agency, @application)
+    assert_equal Appetite::Fields::CARRIERS.map(&:to_s).sort, quotes.keys.sort
+    assert_equal 6, audit(@agency, "quote.issued").size
+    assert_equal [2, 1], [quotes["velloway"].version, audit(@agency, "quote.corrected").size]
+    assert_equal ["quoted"], statuses.values.uniq
+    assert_equal 2, within(@agency) { Quoting::QuoteRequest.find_by!(carrier: "tarnsey").attempts }
+  end
+
+  test "asking twice asks the carriers once, and another cover is another quote" do
+    make_quotes(@agency, @application)
+    assert_no_difference(-> { quote_count }) { make_quotes(@agency, @application) }
+    decisions = Quoting::Quotes.prepare(@agency.actor, @application.id)
+    Quoting::Quotes.request(@agency.actor, @application.id, decisions, cover_limit: 2_000_000)
+    assert_difference(-> { quote_count }, 6) { run_outbox(@agency) }
+  end
+
+  test "a carrier that never answers is given up, and can be asked again" do
+    calls = []
+    Quoting::Engines.carriers = Quoting::SimulatedCarriers::ALL.merge("larkmoor" => ->(asked) { calls << asked.reference; raise Quoting::SimulatedCarriers::TimedOut })
+    refute make_quotes(@agency, @application).key?("larkmoor")
+    assert_equal ["timed_out", 4, 1], [statuses["larkmoor"], calls.size, calls.uniq.size]
+    Quoting::Engines.carriers = nil
+    assert make_quotes(@agency, @application).key?("larkmoor")
+  end
+
+  test "answers that come late, in the wrong order and at the same time make one quote with the newest price" do
+    Quoting::Quotes.request(@agency.actor, @application.id, Quoting::Quotes.prepare(@agency.actor, @application.id))
+    id = within(@agency) { Quoting::QuoteRequest.find_by!(carrier: "larkmoor").id }
+    answers = [3, 1, 2, 3, 1, 2].map { |revision| Quoting::SimulatedCarriers::CarrierAnswer.new(id: "Q", revision:, premium: 1_000 + revision) }
+    answers.map do |answer|
+      Thread.new do
+        Quoting::RecordCarrierAnswer.call(@agency.id, id, answer)
+      ensure
+        ActiveRecord::Base.connection_handler.clear_active_connections!
+      end
+    end.each(&:join)
+    quotes = quotes_of(@agency, @application)
+    assert_equal [["larkmoor"], 1_003, 3], [quotes.keys, quotes["larkmoor"].premium, quotes["larkmoor"].version]
+    assert_equal 1, audit(@agency, "quote.issued").size
+  end
+
+  test "who declines is not asked, nor is a carrier without an appointment, and nobody without a licence" do
+    Quoting::Engines.legacy = ->(facts) { facts.carrier == :fennimoor ? StandIns::DECLINE.call(facts) : StandIns::ACCEPT.call(facts) }
+    agency = make_agency(appointed: %w[larkmoor fennimoor])
+    application = make_application(agency)
+    lines = Quoting::Quotes.request(agency.actor, application.id, Quoting::Quotes.prepare(agency.actor, application.id)).to_h { |line| [line.carrier, line.request] }
+    assert_equal({ "larkmoor" => "waiting", "fennimoor" => "not_asked", "velloway" => "not_appointed" }, lines.slice("larkmoor", "fennimoor", "velloway"))
+
+    texas = make_application(agency, state: "TX")
+    assert_refused(:licence_missing) { Quoting::Quotes.request(agency.actor, texas.id, Quoting::Quotes.prepare(agency.actor, texas.id)) }
+  end
+
+  test "a referral has no price" do
+    quote = make_quotes(@agency, make_application(@agency)).fetch("dunmarrow")
+    assert_equal ["bindable", true], [quote.status, quote.premium.positive?]
+    Quoting::Engines.legacy = ->(_facts) { { outcome: :refer, field: nil, reason: :surplus_lines } }
+    quote = make_quotes(@agency, make_application(@agency)).fetch("dunmarrow")
+    assert_equal ["referred", nil], [quote.status, quote.premium]
+  end
+
+  private
+
+  def quote_count = within(@agency) { Quoting::QuoteRow.count }
+  def statuses = within(@agency) { Quoting::QuoteRequest.pluck(:carrier, :status).to_h }
+end
