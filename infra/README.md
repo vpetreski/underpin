@@ -83,7 +83,7 @@ No prices, because they change and depend on region and use. In the order worth 
 
 ```
 infra/run fast      # under a minute, no Docker: Terraform, chart, 37 planted mistakes
-infra/run kind      # about seven minutes: both real images on a throwaway cluster called underpin-test
+infra/run kind      # seven to nine minutes: both real images on a throwaway cluster called underpin-test
 infra/run clean     # after an interrupted run
 ```
 
