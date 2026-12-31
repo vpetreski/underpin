@@ -52,7 +52,7 @@ tested with, so the two cannot drift apart.
 - **A failed migration stops the release** and the old pods keep serving. A rollback does not run migrations, so each migration must
   leave a schema that the release before it can still use.
 - **The monolith is ready without the appetite service.** If it were not, one dead service would take the whole site down.
-- **Silence is an alarm.** The mismatch alarm is quiet when the log stops. A separate alarm fires when no switch position arrives
+- **Silence is an alarm.** The alarm for a different answer is quiet when the log stops. A separate alarm fires when no switch position arrives
   for five minutes.
 - **No public entry.** There is no load balancer, domain or certificate here. Nothing can reach `web` until `web.allowFrom` names who may.
 
@@ -83,7 +83,7 @@ No prices, because they change and depend on region and use. In the order worth 
 
 ```
 infra/run fast      # under a minute, no Docker: Terraform, chart, 37 planted mistakes
-infra/run kind      # seven to nine minutes: both real images on a throwaway cluster called underpin-test
+infra/run kind      # about ten minutes: both real images on a throwaway cluster called underpin-test
 infra/run clean     # after an interrupted run
 ```
 
@@ -93,6 +93,8 @@ used only if its SHA-256 is the expected one. Results are JSON on standard outpu
 - **Terraform:** no public database or Kubernetes API, no wildcard in a permission, everything encrypted with the platform key, no workload
   that can read another one's secret, no image by tag, only one branch that can push images.
 - **Planted mistakes:** each check is run once against a copy with the mistake it exists for, and must fail with the right message.
+- **The alarms:** a test of the monolith (`monolith/test/quoting/events_test.rb`) holds the lines the program writes against the patterns that
+  stand in Terraform. A field or a word that changes on one side only fails there.
 - **On Lambda,** the image answers in AWS's emulator (`appetite/test/image_check.rb`). A test here holds Terraform to the same start command.
 - **On kind,** a signed-in person writes applications and asks for quotes all the time, half on connections that stay open and half on
   new ones, with PostgreSQL 18 behind it: install; the pods against Kubernetes' `restricted` profile; twelve connections that must work
@@ -104,14 +106,18 @@ used only if its SHA-256 is the expected one. Results are JSON on standard outpu
 
 ## What was not
 
+- **The drill since its last change.** It now moves the switch as an operator, plants answers in a row, and holds the log lines of the real
+  containers against the patterns of the alarms (`alarms_can_hear`). In this form it has not run yet.
 - **AWS itself.** Quotas, IAM as AWS evaluates it, start-up order, the add-ons and their settings, Pod Identity, the Secrets Store driver,
   the log format the alarm filters expect, and whether an alarm reaches anyone.
-- **The alarms have nothing to listen to yet.** They expect one JSON line for each comparison, each step of the switch and, every minute, each
-  position. The monolith writes these facts to its database and not to its log. Until it does, only the alarm for silence would fire.
+- **A silent service at a later rulebook.** The monolith compares with the legacy code at the first rulebook only. Once a carrier is at a
+  later one, an answer that does not come is neither counted nor logged, and the alarm `failed` does not hear it.
+- **The agents' server.** The chart has two workloads, `web` with its jobs and `appetite`. The server for agents (`agents/`) is not in it.
 - **Lambda as the monolith's route.** The function's address answers only requests signed with an AWS identity, and the monolith does not sign.
   The permission is there, the signature is not. Kubernetes is the route that works.
 - **A migration that changes something under load.** The second release finds nothing to migrate.
-- **A jobs process that hangs.** One that dies is started again. One that stands still is noticed by nobody.
+- **One jobs process of two that hangs.** One that dies is started again. When all of them stand still, no switch position arrives and the
+  alarm for silence fires. While one still works, nobody notices the other.
 - **The network plugin of EKS.** The policies were enforced by kind's. On EKS a new pod is open for the moment until its policy is in place.
 - **A load balancer in front of `web`.** It takes longer to learn that a pod is leaving than the cluster does, so the pause before
   shutdown may have to grow.
