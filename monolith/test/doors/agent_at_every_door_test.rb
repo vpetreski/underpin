@@ -53,6 +53,17 @@ class AgentAtEveryDoorTest < ActionDispatch::IntegrationTest
     assert_refused(:agent_cannot_approve) { Quoting::RuleChanges.approve!(agent, id, digest: Quoting::RuleChanges.find(agent, id).digest) }
   end
 
+  test "one token is exchanged 120 times a minute, and another is not slowed down by it" do
+    counts = Hash.new(0)
+    store = TokenExchangesController.cache_store # in tests it forgets everything, so somebody has to count
+    store.define_singleton_method(:increment) { |key, *, **| counts[key] += 1 }
+    codes = Array.new(121) { exchange_nothing("one") }
+    assert_equal [[400] * 120, 429], [codes.first(120), codes.last]
+    assert_equal 400, exchange_nothing("another")
+  ensure
+    store.singleton_class.remove_method(:increment)
+  end
+
   test "an agent sees nothing of another agency" do
     token = agent_token(make_agency)
     ["applications/#{@quote.application_id}", "applications/#{@quote.application_id}/appetite", "applications/#{@quote.application_id}/quotes", "quotes/#{@quote.id}"].each do |path|
@@ -78,6 +89,11 @@ class AgentAtEveryDoorTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def exchange_nothing(token)
+    post "/oauth/token", params: { subject_token: token }
+    response.status
+  end
 
   def assert_nothing_bound(refusals:)
     assert_equal 0, within(@agency) { Policies::PolicyRow.count }

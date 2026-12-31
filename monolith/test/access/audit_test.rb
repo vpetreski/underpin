@@ -36,6 +36,22 @@ class AuditTest < ActiveSupport::TestCase
     assert_raises(ActiveRecord::StatementInvalid) { within(@agency) { Access::AuditEntry.delete_all } }
   end
 
+  test "an approval is found through an index, however long the audit is" do
+    Agency.owner.exec("begin")
+    Agency.owner.exec("set local app.tenant = '#{@agency.id}'")
+    Agency.owner.exec("insert into audit_entries (tenant_id, seq, payload, previous, digest) select #{@agency.id}, 100 + n, json_build_object('action', 'thing.done'), '', '' from generate_series(1, 5000) n")
+    Agency.owner.exec("commit")
+    Agency.owner.exec("analyze audit_entries")
+    asked = nil
+    listen = ->(event) { asked = event.payload if event.payload[:sql].include?("audit_entries") }
+    plan = within(@agency) do
+      ActiveSupport::Notifications.subscribed(listen, "sql.active_record") { Access::Audit.entries(action: "rulebook.approved") }
+      Access::Record.lease_connection.exec_query("explain #{asked[:sql]}", "Explain", asked[:binds]).rows.join("\n")
+    end
+    assert_match(/Index Scan using index_audit_entries_on_tenant_id_and_action_and_seq/, plan)
+    assert_match(/Index Cond: .*action = /, plan)
+  end
+
   test "many writers at once make one chain" do
     6.times.map do
       Thread.new do
@@ -55,7 +71,7 @@ class AuditTest < ActiveSupport::TestCase
 
   # What an attacker with the owner's password could do. Undone afterwards.
   def as_owner(sql)
-    kept = within(@agency) { Access::AuditEntry.order(:id).map(&:attributes) }
+    kept = within(@agency) { Access::AuditEntry.order(:id).map { |entry| entry.attributes.except("action") } }
     owner = Agency.owner
     owner.exec("select set_config('app.tenant', '#{@agency.id}', false)")
     assert_operator owner.exec(sql).cmd_tuples, :>, 0

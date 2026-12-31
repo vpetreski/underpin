@@ -46,7 +46,7 @@ the switch goes through the outbox, so the jobs process writes it, also when som
 |---|---|
 | `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USER`, `DATABASE_PASSWORD` | migrations run as `underpin_owner`, everything else as `underpin_app`; `db/roles.sql` makes both |
 | `APPETITE_URL` | the extracted service |
-| `TOKEN_SIGNING_KEY` | an EC key (P-256) in PEM; needed in production, made at start elsewhere |
+| `TOKEN_SIGNING_KEY` | an EC key (P-256) in PEM, for the web process only; needed in production, made at start elsewhere |
 | `AGENTS_URL` | the address of the agents' server, the audience of a token for an agent; the same value as there. `http://localhost:7580/mcp` without it |
 | `AGENT_SECRET` | for `db:seed`: the secret of the agent `quoting-agent`; made up and printed without it |
 | `OPERATOR`, `OPERATOR_PASSWORD` | for the switch commands: who moves it. The password is asked for at a terminal |

@@ -27,7 +27,8 @@ CONSTANTS
 
 VARIABLES
     code, rules,  \* what runs now
-    cert,         \* the certificate: the versions it names, and whether the proof found the answers equal
+    cert,         \* the certificate: the versions it names, and whether the proof found the answers equal. With it, the
+                  \* certificate for one change of the rules (`list`) and the changes that a person has signed
     bound,        \* per carrier: does the bound on wrong answers in the watched traffic hold?
     route,        \* per tenant and carrier: the state of the switch, an epoch that every step back raises, and the versions kept
     seen,         \* what each operator saw at the moment of the check, until the act
@@ -62,7 +63,7 @@ Unlocked(r) ==  \* may this route go one step forward, now?
 
 Init ==
     /\ code = 1 /\ rules = 1
-    /\ cert = [code |-> 0, rules |-> 0, equal |-> FALSE]
+    /\ cert = [code |-> 0, rules |-> 0, equal |-> FALSE, list |-> [code |-> 0, rules |-> 0], signed |-> {}]
     /\ bound = [c \in Carriers |-> FALSE]
     /\ route = [r \in Routes |-> [state |-> "legacy", epoch |-> 0, proved |-> [code |-> 0, rules |-> 0]]]
     /\ seen = [o \in Operators |-> Nothing]
@@ -92,7 +93,20 @@ Publish ==  \* a new rulebook. The certificate is stale from here on.
 
 Prove ==  \* the prover never says "equal" when the answers differ. That is its own job, and is assumed here.
     /\ ~Names(code, rules)
-    /\ cert' = [code |-> code, rules |-> rules, equal |-> SameAsLegacy(code, rules)]
+    /\ cert' = [cert EXCEPT !.code = code, !.rules = rules, !.equal = SameAsLegacy(code, rules)]
+    /\ UNCHANGED <<code, rules, bound, route, seen, alive, app, asked>>
+
+List ==  \* whose answer changes from the rulebook before to this one. Today's code is on both sides, so what the code
+         \* itself changes is not on the list.
+    /\ KeepsProof
+    /\ \E r \in 2..rules : /\ cert.list # [code |-> code, rules |-> r]
+                          /\ cert' = [cert EXCEPT !.list = [code |-> code, rules |-> r]]
+    /\ UNCHANGED <<code, rules, bound, route, seen, alive, app, asked>>
+
+Sign ==  \* a person has read the list
+    /\ cert.list.rules # 0
+    /\ cert.list.rules \notin cert.signed
+    /\ cert' = [cert EXCEPT !.signed = @ \cup {cert.list.rules}]
     /\ UNCHANGED <<code, rules, bound, route, seen, alive, app, asked>>
 
 BoundHolds(c) ==  \* enough clean traffic, of any tenant of this carrier
@@ -143,12 +157,22 @@ LetGo(o) ==  \* the act was refused, or the operator went away
 StepBack(r) ==  \* asks for nothing: no certificate, no bound, no living service, no earlier check
     /\ route[r].state # "legacy"
     /\ Flaw = "step back locked too" => Certified
-    /\ route' = [route EXCEPT ![r].state = States[Level(@) - 1], ![r].epoch = @ + 1]
+    /\ route' = [route EXCEPT ![r].state = States[Level(@) - 1], ![r].epoch = @ + 1,
+                              ![r].proved.rules = IF KeepsProof THEN 1 ELSE @]  \* below service, only what the legacy code does
     /\ app' = IF Flaw = "step back forgets" THEN app
               ELSE [a \in Apps |-> IF app[a].route = r /\ app[a].stage \in {"open", "decided"}
                                    THEN [app[a] EXCEPT !.stage = "open", !.answer = Nothing, !.legacyOnly = TRUE]
                                    ELSE app[a]]
     /\ UNCHANGED <<code, rules, cert, bound, seen, alive, asked>>
+
+ChangeRules(r) ==  \* from one rulebook to the next, once the service answers. Check and act are one transaction.
+    /\ KeepsProof
+    /\ route[r].state = "service"
+    /\ cert.list = [code |-> code, rules |-> route[r].proved.rules + 1]
+    /\ cert.list.rules \in cert.signed
+    /\ route[r].proved.code = cert.list.code \/ Flaw = "evaluator not compared"
+    /\ route' = [route EXCEPT ![r].proved = cert.list]
+    /\ UNCHANGED <<code, rules, cert, bound, seen, alive, app, asked>>
 
 -----------------------------------------------------------------------------
 (* The applications. *)
@@ -215,10 +239,10 @@ Bind(a) ==
 
 -----------------------------------------------------------------------------
 Next ==
-    \/ Deploy \/ Publish \/ Prove \/ Die \/ Revive
+    \/ Deploy \/ Publish \/ Prove \/ List \/ Sign \/ Die \/ Revive
     \/ \E c \in Carriers : BoundHolds(c) \/ BoundBreaks(c)
     \/ \E o \in Operators : StepForward(o) \/ LetGo(o) \/ \E r \in Routes : Check(o, r)
-    \/ \E r \in Routes : StepBack(r)
+    \/ \E r \in Routes : StepBack(r) \/ ChangeRules(r)
     \/ \E a \in Apps : LegacyDecides(a) \/ Ask(a) \/ GiveUp(a) \/ Arrive(a) \/ ChangeDate(a) \/ Quote(a) \/ Bind(a)
 
 Spec == Init /\ [][Next]_vars
@@ -268,6 +292,10 @@ AFixLocksEveryRoute ==  \* with a rulebook that changes an answer on purpose, no
 NobodysAnswerChanged ==  \* not promised: every stored answer is the one the legacy code would have given
     \A a \in Apps : app[a].answer.by = "service" => SameAsLegacy(app[a].answer.code, app[a].answer.rules)
 
+OnlySignedChanges ==  \* what the repaired contract promises: an answer differs from the legacy answer only by changes that a person signed
+    \A a \in Apps : app[a].answer.by = "service" =>
+        app[a].answer.code \notin WrongCode /\ \A r \in WrongRules : r <= app[a].answer.rules => r \in cert.signed
+
 (* These two must be false. Each asks TLC for a run that ends in the state it denies. *)
 
 NoQuoteOutlivesTheService ==  \* a quote the service gave is bound after its route is back in legacy
@@ -278,7 +306,7 @@ NoSecondClimb ==  \* a route that went back reaches service all the same
 
 TypeOK ==
     /\ code \in 1..MaxCode /\ rules \in 1..MaxRules /\ alive \in BOOLEAN
-    /\ cert \in [code : 0..MaxCode, rules : 0..MaxRules, equal : BOOLEAN]
+    /\ cert \in [code : 0..MaxCode, rules : 0..MaxRules, equal : BOOLEAN, list : [code : 0..MaxCode, rules : 0..MaxRules], signed : SUBSET (2..MaxRules)]
     /\ bound \in [Carriers -> BOOLEAN]
     /\ \A r \in Routes : route[r].state \in {"legacy", "shadow", "canary", "service"} /\ route[r].epoch \in 0..MaxForward
     /\ \A a \in Apps : /\ app[a].stage \in {"open", "decided", "quoted", "bound"}

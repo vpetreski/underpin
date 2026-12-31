@@ -84,6 +84,25 @@ class RuleChangesTest < ActionDispatch::IntegrationTest
     assert_match "prover_changed", assert_refused(:proof_missing) { change }.message
   end
 
+  # The list compares the rules with the same evaluator on both sides. Somebody who stands at a limit where two evaluators
+  # differ is on no list.
+  test "a list that was made with another evaluator than the route's own changes nothing" do
+    service.evaluator_source = "f" * 64
+    write_change_again(evaluator_source: "f" * 64)
+    approve
+    assert_refused(:another_evaluator) { change }
+    assert_equal ["another_evaluator"], refusals("switch.move")
+    assert_equal [rulebook, "e" * 64], within(@agency) { Quoting::SwitchRow.find_by!(carrier: "larkmoor").then { |row| [row.rulebook, row.evaluator_source] } }
+
+    # The way there: the proof of the move for the new evaluator, and its own traffic.
+    write_certificate(evaluator_source: "f" * 64)
+    Quoting::Switch.back!(operator(@agency), :larkmoor, from: "service")
+    assert_refused(:bound_too_high) { Quoting::Switch.forward!(operator(@agency), :larkmoor, from: "canary") }
+    add_evidence(@agency, :larkmoor, evaluator_source: "f" * 64)
+    Quoting::Switch.forward!(operator(@agency), :larkmoor, from: "canary")
+    assert_equal @next, change.rulebook
+  end
+
   test "not before the service answers, and not with the proof of a change for the move itself" do
     assert_refused(:moved_meanwhile) { Quoting::Switch.change_rulebook!(operator(@agency), :fennimoor, from: rulebook, to: @next) }
     assert_refused(:moved_meanwhile) { change(from: "0" * 64) }
@@ -133,6 +152,11 @@ class RuleChangesTest < ActionDispatch::IntegrationTest
 
   def approve(person = approver(@agency)) = Quoting::RuleChanges.approve!(person, @next, digest: Quoting::RuleChanges.find(person, @next).digest)
   def change(from: rulebook, to: @next, as: operator(@agency)) = Quoting::Switch.change_rulebook!(as, :larkmoor, from:, to:)
+  def write_change_again(**claims)
+    path = "changes/#{@next}.json"
+    write_proof(path, JSON.generate(JSON.parse(File.read(File.join(proof_root, path))).merge(claims.transform_keys(&:to_s))))
+  end
+
   def refusals(action) = audit(@agency, "#{action}.refused").map { |entry| entry.dig("data", "code") }
   def decide = Quoting::Decisions.ensure(@agency.id, make_application(@agency).id, carriers: ["larkmoor"]).fetch("larkmoor")
   def tally = within(@agency) { Quoting::ShadowTally.read(carrier: "larkmoor", rulebook:, evaluator_source: "e" * 64) }

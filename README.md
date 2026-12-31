@@ -71,7 +71,7 @@ service is silent the old method answers, and the switch waits until the last 1,
 | [`appetite/`](appetite) | the extracted service. One image for Kubernetes and Lambda |
 | [`prover/`](prover) | the gem: trace, compare, bound |
 | [`proof/`](proof) | what is proved here, and the certificates that open the lock |
-| [`spec/`](spec) | the switch as a TLA+ model, with twelve broken variants that must fail |
+| [`spec/`](spec) | the switch as a TLA+ model, with thirteen broken variants that must fail |
 | [`agents/`](agents) | the door for AI agents (MCP) |
 | [`infra/`](infra) | Terraform for AWS, a Helm chart, policies, and the tests for them |
 | [`site/`](site) | the demo: the same prover in your browser, with two of the six carriers |

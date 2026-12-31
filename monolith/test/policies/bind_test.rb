@@ -96,6 +96,8 @@ class BindTest < ActiveSupport::TestCase
       again, = Access::Sessions.sign_in(agency: @agency.slug, email: @agency.email, password: Agency::PASSWORD)
       assert_refused(:quote_expired) { bind(@agency, @quote, actor: again, confirmation: Policies::Confirmation.issue(again, @quote)) }
     end
+    change_quote(effective_on: Date.yesterday)
+    assert_refused(:effective_date_passed) { bind(@agency, @quote) }
     Intake::Applications.change(@agency.actor, @application.id, revenue: 900_000)
     assert_refused(:quote_outdated) { bind(@agency, @quote) }
   end
@@ -115,6 +117,7 @@ class BindTest < ActiveSupport::TestCase
     policy = bind(@agency, @quote)
     assert_equal "bound", policy.status
     assert_refused(:application_closed) { Intake::Applications.change(@agency.actor, @application.id, revenue: 1) }
+    assert_refused(:application_closed) { make_quotes(@agency, @application) }
     run_outbox(@agency)
     assert_equal ["issued", format("LAR-%08d", policy.id)], Policies::Register.find(@agency.actor, policy.id).then { |issued| [issued.status, issued.policy_number] }
     assert within(@agency) { Access::Audit.verify.intact }

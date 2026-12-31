@@ -1,6 +1,6 @@
-{ "pass": true, "command": "spec/check.sh RulebookAfterTheSwitch", "at": "2026-12-31T16:34:34Z",
+{ "pass": true, "command": "spec/check.sh RulebookAfterTheSwitch", "at": "2026-12-31T19:20:08Z",
   "model": "RulebookAfterTheSwitch", "meaning": "the contract as written: after the switch, a rulebook goes live without a proof",
   "expected": "Invariant NobodysAnswerChanged is violated.", "found": "Invariant NobodysAnswerChanged is violated.",
   "generated": 2594, "distinct": 779, "depth": 10,
-  "actions": { "Init": 2, "Deploy": 227, "Publish": 255, "Prove": 285, "BoundHolds": 121, "BoundBreaks": 138, "Die": 306, "Revive": 222, "Check": 75, "StepForward": 50, "LetGo": 178, "StepBack": 208, "LegacyDecides": 295, "Ask": 20, "GiveUp": 6, "Arrive": 5, "ChangeDate": 0, "Quote": 147, "Bind": 96 },
+  "actions": { "Init": 2, "Deploy": 227, "Publish": 255, "Prove": 285, "List": 0, "Sign": 0, "BoundHolds": 121, "BoundBreaks": 138, "Die": 306, "Revive": 222, "Check": 75, "StepForward": 50, "LetGo": 178, "StepBack": 208, "ChangeRules": 0, "LegacyDecides": 295, "Ask": 20, "GiveUp": 6, "Arrive": 5, "ChangeDate": 0, "Quote": 147, "Bind": 96 },
   "counterexample": ["Prove", "Check", "StepForward", "BoundHolds", "Check", "StepForward", "Publish", "Ask", "Arrive"] }

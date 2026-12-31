@@ -4,7 +4,7 @@
 checker, tries every order in which its steps can happen, within the bounds below. Tests cannot do that: the interesting moments lie between two transactions.
 
 ```
-spec/check.sh                    # all 19 models, four at a time
+spec/check.sh                    # all 20 models, four at a time
 spec/check.sh LateAnswerStored   # one model; prints its counterexample
 spec/check.sh --container        # without Java on the machine
 ```
@@ -16,6 +16,7 @@ and `NAME.txt` with the counterexample when there is one; `all.json` is the summ
 
 - **What runs**: a version of the code (legacy source, evaluator, schema and prover together) and a rulebook. `Deploy` and `Publish` change them at any moment.
 - **The certificate**: the versions it names, and whether the answers were found equal. New code or a new rulebook makes it stale.
+- **A change of the rules**: a list of whose answer changes, made with the code of that day on both sides; a person signs it; a route in `service` moves to that rulebook.
 - **The bound**: per carrier it holds or it does not, and that can change at any moment.
 - **The switch**: an operator checks, then acts. Two operators can do so at once. A step back asks for nothing and can come at any moment, also between a check and its act.
 - **An application**: open, decided, quoted, bound. Its request to the service and the answer are two separate moments, so an answer can arrive after a step back, after a new date, or never.
@@ -36,6 +37,7 @@ Every action is one database transaction. That is a demand on the code, not a fa
 | `BoundOnce` | An application is bound at most once | `BindAgain` |
 | `BoundByAPerson` | A bind never comes from an agent | `SessionNotChecked` |
 | `BackIsOpen` | Outside `legacy`, a step back is possible in every state | `StepBackLockedToo` |
+| `OnlySignedChanges` | An answer of the service differs from the old method's only by changes of the rules that a person signed | `EvaluatorNotCompared` |
 | `EveryoneIsDecided` | Every application under way gets a decision | `NoFallback` |
 
 `EveryoneIsDecided` is a promise about the future, so it needs an assumption. It is only this: the monolith keeps working, that is, it asks, it gives up on time and it decides, when it can. Nothing is
@@ -51,7 +53,7 @@ State counts are from a real run and are the same every time: each model has one
 | `TwoOperators` | 1 × 1 | 1 | 2 | 2, 2, 2 | 4 | 2,537,169 | 391,332 | 30 |
 | `TwoApplications` | 1 × 1 | 2 | 1 | 1, 2, 2 | 3 | 1,743,912 | 270,166 | 30 |
 | `FourRoutes` | 2 × 2 | 1 | 2 | 1, 2, 1 | 3 | 1,570,760 | 236,008 | 23 |
-| `ProofKept` | 1 × 1 | 1 | 1 | 3, 2, 2 | 4 | 821,861 | 131,656 | 30 |
+| `ProofKept` | 1 × 1 | 1 | 1 | 3, 2, 2 | 4 | 3,445,749 | 500,528 | 33 |
 | `Liveness` | 1 × 1 | 1 | 1 | 2, 2, 2 | 4 | 455,487 | 79,634 | 27 |
 
 | Broken | The one change | TLC finds | Steps |
@@ -67,9 +69,10 @@ State counts are from a real run and are the same every time: each model has one
 | `NewDateOldAnswer` | A new date keeps the old answer | `DateIsAnswered` is false | LegacyDecides, ChangeDate |
 | `StepBackLockedToo` | The step back needs a certificate | `BackIsOpen` is false | Prove, Check, StepForward, Deploy |
 | `NoFallback` | The old method does not take over | `EveryoneIsDecided` is false | Prove, Check, StepForward, BoundHolds, Check, StepForward, Check, StepForward, Ask, Die |
+| `EvaluatorNotCompared` | A change of the rules takes the code of its list, whichever the route was moved to | `OnlySignedChanges` is false | Prove, Check, StepForward, BoundHolds, Check, StepForward, Check, StepForward, Deploy, Publish, List, Sign, ChangeRules, Ask, Arrive |
 | `RulebookAfterTheSwitch` | None: the contract as written | `NobodysAnswerChanged` is false | Prove, Check, StepForward, BoundHolds, Check, StepForward, Publish, Ask, Arrive |
 
-A model that cannot fail proves nothing, and neither does one in which nothing happens. So the script also demands that `TwoOperators` takes every action, and two more models must reach a state worth reaching:
+A model that cannot fail proves nothing, and neither does one in which nothing happens. So the script also demands that `ProofKept` takes every action, and two more models must reach a state worth reaching:
 
 - `QuoteOutlivesTheService`: a quote from the service is bound after its route is back in `legacy`: Prove, Check, StepForward, BoundHolds, Check, StepForward, Ask, Arrive, Quote, StepBack, StepBack, Bind.
 - `SecondClimb`: a route goes back and reaches `service` again: Prove, Check, StepForward, BoundHolds, Check, StepForward, Check, StepForward, StepBack, Check, StepForward.
@@ -80,15 +83,18 @@ The model follows `docs/contracts.md`, section "Switch". Where the page is silen
 
 1. **The lock guards the step, not what comes after it.** `RulebookAfterTheSwitch` is the contract as written, with no flaw added. The route is in `canary`, a rulebook that changes an answer is published, and the service gives
    that answer without a proof. New code does the same. `ProofKept` closes it: a step forward stores the proved versions next to the state, the service is asked for that rulebook, and an answer from any
-   other code is not used. Then `NobodysAnswerChanged` holds.
+   other code is not used. Then no answer changes but by a signed list (`OnlySignedChanges`).
 2. **The first rulebook that changes an answer on purpose locks every route.** It can never get a certificate that says `equal`, and a rulebook holds the rules of all carriers. So from then on no tenant and no carrier can go
-   forward (`AFixLocksEveryRoute`, checked in `TwoOperators`). The contract needs a second way to open the lock, such as a signed list of the differences for exactly these hashes.
+   forward (`AFixLocksEveryRoute`, checked in `TwoOperators`). So the contract has a second way: a signed list of the differences, on a route that is in `service` (`List`, `Sign`, `ChangeRules`).
 3. **A database transaction does not hold back a deployment.** The model lets the act and its check happen in one moment. Between reading the hashes and the commit, new code can still start. The kept proof of point 1 covers this too.
 4. **Answers on their way.** "Decided again" must include the answer that was asked for before the step back and arrives after it (`LateAnswerStored`). The contract does not say so.
 5. **A quote and a new date.** "Issued quotes keep their answer" and "a changed `effective_on` always means a new decision" meet when a quoted application changes its date. The model lets the date win: the quote is withdrawn.
    After the bind, the date no longer changes here.
 6. **The rulebook id of a legacy answer.** The old method reads no rulebook. The model stores none; the contract does not say what belongs there.
 7. **Old traffic and new code.** The contract does not say whether requests watched with an earlier evaluator still count. Here a new version of the code or of the rulebook starts the bound again.
+
+8. **A signed list is about the rules only.** It is made with one version of the code on both sides, so it cannot show what that code itself changes. If the step takes the code along, answers change that are on no list
+   (`EvaluatorNotCompared`). This hole was found by reading the Ruby code, because the model had no such step then. So the route keeps the code it was moved to.
 
 ## Where this lives in the code
 
@@ -102,6 +108,7 @@ The model follows `docs/contracts.md`, section "Switch". Where the page is silen
 | `BoundOnce` | Lock the application, then look for a policy; a repeated bind returns the first one | `Policies::Bind` |
 | `BoundByAPerson` | The check for a live session of a person sits in the one bind operation, not in the doors before it | `Policies::Bind` |
 | `BackIsOpen` | The step back reads no certificate and no bound, and calls no service | `Quoting::Switch.back!` |
+| `OnlySignedChanges` | The list names the evaluator it was made with; it has to be the one on the row of the switch | `Quoting::Switch.change_rulebook!` |
 | `EveryoneIsDecided` | A time limit on every call; then the old method decides. No transaction is open during the call | `Quoting::Decisions`, `Quoting::AppetiteClient` |
 | `NobodysAnswerChanged` | The kept proof: rulebook and evaluator stored on the row of the switch and compared with every answer | `Quoting::Switch`, `Quoting::AppetiteClient` |
 
@@ -111,6 +118,8 @@ In the model, `epoch` rises only with a step back. A counter that rises with eve
 
 ## What is left out
 
+- **Who signs.** The code wants two people, one for the list and one for the switch. Here a list is signed or it is not.
+- **A second guard.** `proof/certify.rb` writes no list at all when the move is not equal. The model does without it, to show that the first guard is enough.
 - **The prover's correctness.** `Prove` always tells the truth. Whether it does is the subject of `prover/`.
 - **The statistics.** The bound is only true or false; the number of requests behind it is not here.
 - **The answers themselves.** A version either gives the same answers as the old method or it does not. Outcomes, fields and reasons do not appear, and an application that is refused simply stays decided.
