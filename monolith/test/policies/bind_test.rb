@@ -120,7 +120,8 @@ class BindTest < ActiveSupport::TestCase
     assert_refused(:application_closed) { make_quotes(@agency, @application) }
     run_outbox(@agency)
     assert_equal ["issued", format("LAR-%08d", policy.id)], Policies::Register.find(@agency.actor, policy.id).then { |issued| [issued.status, issued.policy_number] }
-    assert within(@agency) { Access::Audit.verify.intact }
+    Access::Audit.seal(@agency.id)
+    assert_equal [true, 0], within(@agency) { Access::Audit.verify }.then { |report| [report.intact, report.unsealed] }
   end
 
   private

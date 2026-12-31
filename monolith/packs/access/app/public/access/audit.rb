@@ -1,23 +1,25 @@
 # frozen_string_literal: true
 
 module Access
-  # What happened, in a chain: every entry carries the hash of the one before it. The text that was hashed is the text
-  # that is stored. Write to it last in a transaction, because the entries of a tenant wait for each other.
+  # What happened. A request only adds its entry and waits for nobody. About a second later a job gives the new entries their
+  # place in a chain: every seal carries the hash of the one before it. The text that is hashed is the text that is stored.
   #
-  # Limit: whoever may write to the table as its owner can cut the end off or build a new chain. That shows only against
-  # a head that was noted somewhere else; `verify` takes such a head.
+  # The chain is not made by the request, because then all writers of an agency stand in one line until the disk has the
+  # commit of the one in front. One slow moment of the disk, and requests are turned away.
+  #
+  # Limits: until it is sealed an entry is as safe as any other row. And whoever may write to the tables as their owner can cut
+  # the end off or build a new chain. That shows only against a head that was noted somewhere else; `verify` takes such a head.
   module Audit
     START = "0" * 64
-    Report = Data.define(:intact, :broken_at, :seq, :digest)
+    BATCH = 500
+    # `unsealed`: entries without a seal. `oldest_unsealed`: the age of the oldest in seconds; more than a few mean that the job stands still.
+    Report = Data.define(:intact, :broken_at, :seq, :digest, :unsealed, :oldest_unsealed)
 
     class << self
       def append(actor, action, subject:, **data)
-        tenant = Tenancy.current!
-        Record.lease_connection.exec_query("select pg_advisory_xact_lock(hashtextextended('audit:' || $1, 0))::text", "Audit", [tenant.to_s])
-        seq, previous = AuditEntry.order(seq: :desc).pick(:seq, :digest) || [0, START]
-        payload = JSON.generate({ seq: seq + 1, at: Time.current.iso8601(6), action:, sub: actor.user_id, act: actor.agent,
-                                  session: actor.session_id, subject:, data: })
-        AuditEntry.create!(seq: seq + 1, payload:, previous:, digest: digest(previous, payload))
+        payload = JSON.generate({ at: Time.current.utc.iso8601(6), action:, sub: actor.user_id, act: actor.agent, session: actor.session_id, subject:, data: })
+        entry = AuditEntry.create!(payload:)
+        UnsealedEntry.create!(entry_id: entry.id)
       end
 
       # A refusal undoes its transaction, so it is written down after that one has ended.
@@ -30,28 +32,61 @@ module Access
         transaction.after_commit(&write)
       end
 
+      # Gives the entries that have no seal their place in the chain. An entry whose transaction took long has a low id and comes
+      # late; it is on the list of work all the same. => how many were on the list
+      def seal(tenant_id)
+        Tenancy.within(tenant_id) do
+          next 0 unless only_sealer?(tenant_id)
+
+          listed = UnsealedEntry.order(:entry_id).limit(BATCH).pluck(:entry_id)
+          next 0 if listed.empty?
+
+          seq, head = AuditSeal.order(seq: :desc).pick(:seq, :digest) || [0, START]
+          seals = AuditEntry.where(id: listed).where.missing(:seal).order(:id).pluck(:id, :payload).map do |entry_id, payload|
+            previous = head
+            head = digest(previous, payload)
+            { tenant_id:, seq: seq += 1, entry_id:, previous:, digest: head }
+          end
+          AuditSeal.insert_all!(seals) if seals.any?
+          UnsealedEntry.where(entry_id: listed).delete_all
+          listed.size
+        end
+      end
+
       def verify(expected: nil)
         seq = 0
         head = START
         met = expected.nil?
-        AuditEntry.order(:seq).each do |entry|
-          linked = entry.seq == seq + 1 && entry.previous == head && entry.digest == digest(head, entry.payload) &&
-                   JSON.parse(entry.payload)["seq"] == entry.seq
-          return Report.new(false, seq + 1, seq, head) unless linked
+        broken_at = nil
+        AuditSeal.left_joins(:entry).order(:seq).pluck(:seq, :previous, :digest, :payload).each do |place, previous, digest, payload|
+          linked = place == seq + 1 && previous == head && digest == digest(head, payload)
+          break broken_at = seq + 1 unless linked
 
-          seq = entry.seq
-          head = entry.digest
+          seq = place
+          head = digest
           met ||= expected == { seq:, digest: head }
         end
-        Report.new(met, met ? nil : expected[:seq], seq, head)
+        broken_at ||= expected[:seq] unless met
+        Report.new(broken_at.nil?, broken_at, seq, head, *unsealed)
       end
 
       def entries(action: nil)
         entries = action ? AuditEntry.where(action:) : AuditEntry
-        entries.order(:seq).pluck(:payload).map { |text| JSON.parse(text) }
+        entries.order(:id).pluck(:payload).map { |text| JSON.parse(text) }
       end
 
       private
+
+      # Two at once would give the same places. The second leaves the work to the first. No request asks for this lock.
+      def only_sealer?(tenant_id)
+        Record.lease_connection.select_value("select pg_try_advisory_xact_lock(hashtextextended('seal:' || $1, 0))", "Seal", [tenant_id.to_s])
+      end
+
+      # Asks the entries themselves and not the list of work. => how many, and the age of the oldest
+      def unsealed
+        count, oldest = AuditEntry.where.missing(:seal).pick(Arel.sql("count(*)"), Arel.sql("min(payload::jsonb ->> 'at')"))
+        [count, oldest && Time.current - Time.iso8601(oldest)]
+      end
 
       def digest(previous, payload) = Digest::SHA256.hexdigest("#{previous}\n#{payload}")
     end

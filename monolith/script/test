@@ -27,7 +27,7 @@ docker network create "$net" >/dev/null
 owner=$(openssl rand -hex 16)
 app=$(openssl rand -hex 16)
 docker run -d --name "$db" --network "$net" --tmpfs /var/lib/postgresql -e POSTGRES_PASSWORD="$(openssl rand -hex 16)" \
-  postgres:18.7-trixie -c fsync=off -c max_connections=200 >/dev/null
+  postgres:18.7-trixie -c fsync=off -c max_connections=500 >/dev/null
 # The image starts PostgreSQL once to set it up and then again; only the second one listens on the network.
 until docker exec "$db" pg_isready -q -h 127.0.0.1 -U postgres; do sleep 0.2; done
 docker exec -i "$db" psql -q -U postgres -v ON_ERROR_STOP=1 -v owner_password="$owner" -v app_password="$app" <monolith/db/roles.sql
