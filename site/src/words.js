@@ -70,7 +70,7 @@ export function someone(code) {
 // 9605991746565409862989738800565771968000 as 9.6 × 10³⁹
 export function huge(digits) {
   const power = String(digits.length - 1).replace(/\d/g, (digit) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[digit]);
-  return `${(Number(digits.slice(0, 4)) / 1000).toFixed(1)} × 10${power}`;
+  return `${(Number(digits.slice(0, 4)) / 1000).toFixed(1)}\u00a0×\u00a010${power}`;
 }
 
 export function value(field, raw) {
