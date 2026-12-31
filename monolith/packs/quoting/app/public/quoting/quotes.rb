@@ -78,7 +78,12 @@ module Quoting
                  rulebook: decision.rulebook, request:)
       end
 
-      def snapshot(row) = Quote.new(**Quote.members.to_h { |name| [name, row[name]] })
+      # A quote was given for one version of the application. After a new date, or any other new answer, it is withdrawn.
+      def snapshot(row)
+        old = row.status != "bound" && row.application_version != Intake::Applications.get(row.application_id).version
+        Quote.new(**Quote.members.to_h { |name| [name, row[name]] }, status: old ? "withdrawn" : row.status)
+      end
+
       def missing! = raise(Access::Refused.new(:not_found, :quote_unknown, "There is no such quote."))
 
       def invalid!(field, allowed)

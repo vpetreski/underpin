@@ -80,19 +80,22 @@ class StepBackTest < ActiveSupport::TestCase
     assert_equal ["withdrawn"], within(@agency) { Quoting::QuoteRequest.where(carrier: "larkmoor").pluck(:status) }
   end
 
-  test "a decision that was on its way to the service when the step back came is thrown away" do
+  test "an answer of the service that arrives after the step back is thrown away" do
     application = make_application(@agency)
-    stepped = false
-    service.rules = lambda do |_facts|
-      step_back unless stepped
-      stepped = true
-      { outcome: :refer, field: nil, reason: :too_late }
+    asked = Queue.new
+    go_on = Queue.new
+    service.rules = ->(_facts) { asked << 1; go_on.pop; { outcome: :refer, field: nil, reason: :too_late } }
+    Quoting::Engines.service = Quoting::AppetiteClient.new(service.url, read_timeout: 5)
+    deciding = Thread.new do
+      decide(application)
+    ensure
+      ActiveRecord::Base.connection_handler.clear_active_connections!
     end
-    2.times { decide(application) }
+    asked.pop
     step_back
-    assert_equal [:accept, :within_appetite], decide(application)
-    reasons = within(@agency) { Quoting::DecisionRow.where(carrier: "larkmoor", superseded_at: nil).pluck(:reason) }
-    assert_equal ["within_appetite"], reasons
+    2.times { go_on << 1 } # one for the late answer, one in case the canary asks once more
+    assert_equal [:accept, :within_appetite], deciding.value
+    assert_equal ["within_appetite"], within(@agency) { Quoting::DecisionRow.where(application_id: application.id).pluck(:reason) }
   end
 
   private

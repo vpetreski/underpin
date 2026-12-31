@@ -71,8 +71,17 @@ class SwitchTest < ActiveSupport::TestCase
   test "evidence for another rulebook or another carrier does not count" do
     forward("legacy")
     add_evidence(@agency, :fennimoor)
-    within(@agency) { Quoting::ShadowTally.create!(carrier: "larkmoor", rulebook: "0" * 64, requests: 100_000, mismatches: 0) }
+    within(@agency) { Quoting::ShadowTally.create!(carrier: "larkmoor", rulebook: "0" * 64, evaluator_source: "e" * 64, requests: 100_000, mismatches: 0) }
     assert_refused(:bound_too_high) { forward("shadow") }
+  end
+
+  test "a new evaluator starts at zero, however good the old one was" do
+    switch_to(@agency, :larkmoor, :canary)
+    service.evaluator_source = "f" * 64
+    write_certificate(evaluator_source: "f" * 64)
+    assert_refused(:bound_too_high) { forward("canary") }
+    add_evidence(@agency, :larkmoor, evaluator_source: "f" * 64)
+    assert_equal "service", forward("canary").state
   end
 
   test "back needs no proof, no evidence and no service" do

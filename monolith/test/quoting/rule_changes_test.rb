@@ -92,5 +92,5 @@ class RuleChangesTest < ActionDispatch::IntegrationTest
   def approve = Quoting::RuleChanges.approve!(@agency.actor, @next, digest: Quoting::RuleChanges.find(@agency.actor, @next).digest)
   def change(from: rulebook, to: @next) = Quoting::Switch.change_rulebook!(operator(@agency), :larkmoor, from:, to:)
   def decide = Quoting::Decisions.ensure(@agency.id, make_application(@agency).id, carriers: ["larkmoor"]).fetch("larkmoor")
-  def tally = within(@agency) { Quoting::ShadowTally.read(carrier: "larkmoor", rulebook:) }
+  def tally = within(@agency) { Quoting::ShadowTally.read(carrier: "larkmoor", rulebook:, evaluator_source: "e" * 64) }
 end

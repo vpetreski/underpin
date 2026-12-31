@@ -31,7 +31,7 @@ module Quoting
       Access::Tenancy.within(tenant_id) do
         # Counted once, also when two workers asked.
         counted = DecisionRow.where(id: row.id, comparison: "waiting").update_all(comparison: "done")
-        compared.record(row.id, row.carrier, row.rulebook) if counted == 1
+        compared.record(row.id, row.carrier, row.rulebook, evaluator_source) if counted == 1
       end
     end
 

@@ -97,14 +97,15 @@ class CreateQuoting < ActiveRecord::Migration[8.1]
     tenant_reference :quotes, :quote_requests, :quote_request_id
     tenant_reference :quotes, :applications, :application_id
 
-    # Two counters per carrier and rulebook over all tenants, because the bound is about the rules and a small agency
+    # Two counters per carrier, rulebook and evaluator over all tenants, because the bound is about the rules and a small agency
     # would never see enough requests. No tenant, no applicant: nothing here belongs to anybody.
     create_table :shadow_tallies do |t|
       t.string :carrier, null: false
       t.string :rulebook, null: false
+      t.string :evaluator_source, null: false
       t.bigint :requests, null: false, default: 0
       t.bigint :mismatches, null: false, default: 0
-      t.index %i[carrier rulebook], unique: true
+      t.index %i[carrier rulebook evaluator_source], unique: true
       t.check_constraint "mismatches between 0 and requests", name: "shadow_tallies_counts"
     end
     reversible do |direction|

@@ -94,11 +94,11 @@ The model follows `docs/contracts.md`, section "Switch". Where the page is silen
 
 | Property | What the code has to do | Where |
 |---|---|---|
-| `StepIsCertified` | Read and hash the certificate again inside the transaction that moves the switch, with the row of the switch locked | `Quoting::Switch.forward!`, `Quoting::Certificate` |
-| `OneStepAtATime` | The act names the state the operator saw; a row that moved meanwhile refuses it | `Quoting::Switch`, argument `from:` |
+| `StepIsCertified` | Read and hash the certificate again inside the transaction that moves the switch, with the row of the switch locked | `Quoting::Switch.forward!` and `change_rulebook!`, `Quoting::Certificate`, `Quoting::RuleChanges` |
+| `OneStepAtATime` | The act names the state the operator saw; a row that moved meanwhile refuses it | `Quoting::Switch.forward!` and `back!`, argument `from:` |
 | `QuoteIsKept` | A quote stores its own answer and rulebook id; nothing updates them | table `quotes` |
-| `BackMeansBack` | The step back retires all decisions without a quote, in its own transaction. Every move raises a counter on the switch; an answer is stored only if the counter is still the one of the request | `Quoting::Switch.back!`, `Quoting::Decisions` |
-| `DateIsAnswered` | A decision belongs to one version of the application, and a new date is a new version | `Quoting::Decisions`, column `application_version` |
+| `BackMeansBack` | The step back retires all decisions without a quote, in its own transaction. Every move raises a counter on the switch; an answer is stored only if the counter is still the one of the request | `Quoting::Switch.back!`, `Quoting::Decisions.ensure`, `Quoting::DecideAgainJob`; `Quoting::RecordCarrierAnswer` for a price on its way |
+| `DateIsAnswered` | A decision belongs to one version of the application, and a new date is a new version | `Quoting::Decisions`, `Quoting::Quotes`, column `application_version` |
 | `BoundOnce` | Lock the application, then look for a policy; a repeated bind returns the first one | `Policies::Bind` |
 | `BoundByAPerson` | The check for a live session of a person sits in the one bind operation, not in the doors before it | `Policies::Bind` |
 | `BackIsOpen` | The step back reads no certificate and no bound, and calls no service | `Quoting::Switch.back!` |

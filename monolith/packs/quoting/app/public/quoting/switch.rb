@@ -16,7 +16,7 @@ module Quoting
         Access::Tenancy.within(tenant_id) do
           row = SwitchRow.find_by(carrier:)
           rulebook = row&.rulebook || Rulebook.legacy_id
-          tally = ShadowTally.read(carrier:, rulebook:)
+          tally = ShadowTally.read(carrier:, rulebook:, evaluator_source: row&.evaluator_source)
           bound = upper(tally)
           Status.new(carrier:, state: row&.state || "legacy", version: row&.version || 0, rulebook:, **tally, bound:, bound_holds: bound <= LIMIT)
         end
@@ -34,7 +34,7 @@ module Quoting
           problems << :not_equal unless certificate.equal?
           problems << :not_the_old_rules unless certificate.rulebook == Rulebook.legacy_id
           check_proof!(problems)
-          check_bound!(carrier, certificate.rulebook) unless row.state == "legacy"
+          check_bound!(carrier, certificate) unless row.state == "legacy"
 
           move(operator, row, to, rulebook: certificate.rulebook, evaluator_source: certificate.evaluator_source)
         end
@@ -94,8 +94,9 @@ module Quoting
         status(operator.tenant_id, row.carrier)
       end
 
-      def check_bound!(carrier, rulebook)
-        tally = ShadowTally.read(carrier:, rulebook:)
+      # Only what this evaluator answered for this rulebook counts. A new one starts at zero.
+      def check_bound!(carrier, certificate)
+        tally = ShadowTally.read(carrier:, rulebook: certificate.rulebook, evaluator_source: certificate.evaluator_source)
         bound = upper(tally)
         return if bound <= LIMIT
 

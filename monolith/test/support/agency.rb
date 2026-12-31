@@ -44,7 +44,10 @@ module Agency
 
   def quotes_of(agency, application) = Quoting::Quotes.for_application(agency.actor, application.id).index_by(&:carrier)
 
-  def run_outbox(agency) = perform_enqueued_jobs { nil while Access::Outbox.relay(agency.id).positive? }
+  def run_outbox(agency)
+    perform_enqueued_jobs { 20.times { return if Access::Outbox.relay(agency.id).zero? } }
+    flunk "the outbox hands over the same events again and again"
+  end
 
   def confirm(agency, quote) = Policies::Confirmation.issue(agency.actor, quote)
   def bind(agency, quote, actor: agency.actor, confirmation: confirm(agency, quote)) = Policies::Bind.call(actor:, quote_id: quote.id, confirmation:)

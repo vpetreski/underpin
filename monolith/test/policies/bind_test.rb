@@ -17,17 +17,22 @@ class BindTest < ActiveSupport::TestCase
     assert_equal 1, audit(@agency, "policy.bound").size
   end
 
-  test "two quotes of one application at the same time: one is bound, the other is refused" do
-    pair = @quotes.values_at("larkmoor", "fennimoor").map { |quote| [quote, confirm(@agency, quote)] }
-    turns = Queue.new.tap { |queue| pair.each { |item| queue << item } }
-    results = at_once(2) do
-      quote, confirmation = turns.pop
-      bind(@agency, quote, confirmation:)
-    rescue Access::Refused => e
-      e.code
+  test "two quotes of one application at the same time: the second waits for the first and is refused" do
+    first, second = @quotes.values_at("larkmoor", "fennimoor")
+    bound = Queue.new
+    slow = Thread.new do
+      within(@agency) do
+        bind(@agency, first)
+        bound << 1
+        sleep 0.3 # bound, and not yet committed
+      end
+    ensure
+      ActiveRecord::Base.connection_handler.clear_active_connections!
     end
-    assert_equal 1, results.count(:application_bound)
-    assert_equal 1, within(@agency) { Policies::PolicyRow.count }
+    bound.pop
+    assert_refused(:application_bound) { bind(@agency, second) }
+    slow.join
+    assert_equal [first.id], within(@agency) { Policies::PolicyRow.pluck(:quote_id) }
   end
 
   test "the database itself keeps a second policy out" do

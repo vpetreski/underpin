@@ -86,8 +86,8 @@ module StandIns
   end
 
   # Enough clean requests for the bound, counted for this test's own rulebook.
-  def add_evidence(agency, carrier, requests: 5_000, mismatches: 0)
-    within(agency) { Quoting::ShadowTally.create!(carrier: carrier.to_s, rulebook:, requests:, mismatches:) }
+  def add_evidence(agency, carrier, requests: 5_000, mismatches: 0, evaluator_source: "e" * 64)
+    within(agency) { Quoting::ShadowTally.create!(carrier: carrier.to_s, rulebook:, evaluator_source:, requests:, mismatches:) }
   end
 
   def operator(agency) = agency.actor.with(user_id: nil, agent: "operator:test", session_id: nil, scopes: [])

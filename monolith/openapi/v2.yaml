@@ -421,7 +421,7 @@ components:
         carrier: { enum: [larkmoor, quillhaven, dunmarrow, fennimoor, velloway, tarnsey] }
         line: { enum: [bop, gl, wc, auto] }
         state: { type: string }
-        status: { enum: [bindable, referred, bound], description: "Referred: an underwriter decides, there is no price yet" }
+        status: { enum: [bindable, referred, bound, withdrawn], description: "Referred: an underwriter decides, there is no price yet. Withdrawn: the application changed after it" }
         premium: { type: [integer, "null"], minimum: 1 }
         cover_limit: { type: integer }
         deductible: { type: integer }

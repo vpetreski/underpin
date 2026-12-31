@@ -83,7 +83,7 @@ module Quoting
 
           result = results.fetch(plan.carrier)
           id = insert(application, plan.carrier, result, today)
-          result.compared.record(id, plan.carrier, plan.rulebook) if id && result.compared
+          result.compared.record(id, plan.carrier, plan.rulebook, plan.evaluator_source) if id && result.compared
         end
       end
 

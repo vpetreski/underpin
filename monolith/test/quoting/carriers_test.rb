@@ -61,6 +61,21 @@ class CarriersTest < ActiveSupport::TestCase
     assert_refused(:licence_missing) { Quoting::Quotes.request(agency.actor, texas.id, Quoting::Quotes.prepare(agency.actor, texas.id)) }
   end
 
+  test "a changed effective date withdraws the quotes given for the old one, also one that arrives afterwards" do
+    old = make_quotes(@agency, @application).fetch("larkmoor")
+    Intake::Applications.change(@agency.actor, @application.id, effective_on: 45.days.from_now.to_date.iso8601)
+    assert_equal ["withdrawn", old.premium, old.rulebook], Quoting::Quotes.find(@agency.actor, old.id).then { |quote| [quote.status, quote.premium, quote.rulebook] }
+    assert_empty quotes_of(@agency, @application)
+
+    fresh = make_application(@agency)
+    Quoting::Quotes.request(@agency.actor, fresh.id, Quoting::Quotes.prepare(@agency.actor, fresh.id))
+    request = within(@agency) { Quoting::QuoteRequest.find_by!(application_id: fresh.id, carrier: "larkmoor").id }
+    Intake::Applications.change(@agency.actor, fresh.id, effective_on: 45.days.from_now.to_date.iso8601)
+    Quoting::RecordCarrierAnswer.call(@agency.id, request, Quoting::SimulatedCarriers::CarrierAnswer.new(id: "Q", revision: 1, premium: 900))
+    assert_empty quotes_of(@agency, fresh)
+    assert_equal ["withdrawn"], within(@agency) { Quoting::QuoteRow.where(application_id: fresh.id).ids }.map { |id| Quoting::Quotes.find(@agency.actor, id).status }
+  end
+
   test "a referral has no price" do
     quote = make_quotes(@agency, make_application(@agency)).fetch("dunmarrow")
     assert_equal ["bindable", true], [quote.status, quote.premium.positive?]

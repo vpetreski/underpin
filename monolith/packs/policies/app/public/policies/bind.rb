@@ -40,8 +40,8 @@ module Policies
       end
 
       def bindable!(quote, application)
-        refuse!(:conflict, :quote_not_bindable, "An underwriter has to decide first.") unless quote.status == "bindable" && quote.outcome == "accept"
         refuse!(:conflict, :quote_outdated, "The application changed after this quote.") unless quote.application_version == application.version
+        refuse!(:conflict, :quote_not_bindable, "An underwriter has to decide first.") unless quote.status == "bindable" && quote.outcome == "accept"
         refuse!(:conflict, :quote_expired, "This quote has expired.") unless quote.expires_at.future?
         refuse!(:conflict, :effective_date_passed, "Cover cannot start in the past.") if quote.effective_on < Time.current.to_date
       end

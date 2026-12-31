@@ -19,6 +19,15 @@ class DeadServiceTest < ActiveSupport::TestCase
     assert_equal({ requests: before[:requests] + 4, mismatches: before[:mismatches] + 4 }, tally)
   end
 
+  test "an evaluator that was not proved is not believed in service either, and the stand-in answer carries the old rulebook" do
+    switch_to(@agency, :larkmoor, :service)
+    before = tally
+    service.evaluator_source = "f" * 64
+    decision = decide.fetch("larkmoor")
+    assert_equal [:within_appetite, Quoting::Rulebook.legacy_id], [decision.answer.reason, decision.rulebook]
+    assert_equal before.transform_values(&:succ), tally
+  end
+
   test "six carriers wait for a hanging service once, not six times" do
     Appetite::Fields::CARRIERS.each { |carrier| switch_to(@agency, carrier, :service) }
     service.mode = :hangs
@@ -53,5 +62,5 @@ class DeadServiceTest < ActiveSupport::TestCase
   private
 
   def decide(application = make_application(@agency), carriers = ["larkmoor"]) = Quoting::Decisions.ensure(@agency.id, application.id, carriers:)
-  def tally = within(@agency) { Quoting::ShadowTally.read(carrier: "larkmoor", rulebook:) }
+  def tally = within(@agency) { Quoting::ShadowTally.read(carrier: "larkmoor", rulebook:, evaluator_source: "e" * 64) }
 end

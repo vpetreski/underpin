@@ -89,7 +89,7 @@ class ShadowTest < ActiveSupport::TestCase
   private
 
   def decide(application = make_application(@agency)) = Quoting::Decisions.ensure(@agency.id, application.id, carriers: ["larkmoor"]).fetch("larkmoor").answer
-  def tally = within(@agency) { Quoting::ShadowTally.read(carrier: "larkmoor", rulebook:) }
+  def tally = within(@agency) { Quoting::ShadowTally.read(carrier: "larkmoor", rulebook:, evaluator_source: "e" * 64) }
   def comparisons = within(@agency) { Quoting::Comparison.order(:id).to_a }
 
   # Only the agencies of this test: other workers have decisions of their own in the same database.
