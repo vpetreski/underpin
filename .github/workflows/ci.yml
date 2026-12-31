@@ -152,8 +152,13 @@ jobs:
   site:
     needs: here
     if: needs.here.outputs.site == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    name: site in ${{ matrix.browser }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30 # WebKit runs Ruby much slower there than the other two
     defaults:
       run:
         working-directory: site
@@ -171,8 +176,10 @@ jobs:
           ruby-version: "4.1.0"
       - run: ruby test/ruby_test.rb
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npm test
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm test -- --project="$BROWSER-desktop" --project="$BROWSER-phone"
+        env:
+          BROWSER: ${{ matrix.browser }}
 
   secrets:
     runs-on: ubuntu-24.04
