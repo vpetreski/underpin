@@ -32,14 +32,23 @@ BREAKS = {
   "token: any audience" => ["#{ACCESS}/tokens.rb", "verify_aud: true", "verify_aud: false", "test/access/token_exchange_test.rb"],
   "token: the right to bind through the exchange" => ["#{ACCESS}/token_exchange.rb", "agent.scopes & Actor::AGENT_SCOPES", "agent.scopes", "test/access/token_exchange_test.rb"],
   "token: any agent" => ["#{ACCESS}/token_exchange.rb", 'unless claims.dig("may_act", "sub") == agent.client_id', "if false", "test/access/token_exchange_test.rb"],
+  "roles: anybody moves the switch" => ["#{QUOTING}/public/quoting/switch.rb", "Access::Roles.require!(operator, Access::Roles::OPERATOR)", "", "test/quoting/switch_test.rb"],
+  "roles: anybody approves" => ["#{QUOTING}/public/quoting/rule_changes.rb", "Access::Roles.require!(actor, Access::Roles::RULES_APPROVER)", "", "test/quoting/rule_changes_test.rb"],
+  "roles: an agent has those of its person" => ["#{ACCESS}/roles.rb", /raise Refused.*:agent_has_no_role.*$/, "", "test/access/roles_test.rb test/quoting/switch_test.rb"],
+  "roles: an agent holds those of its person" => ["#{ACCESS}/roles.rb", "return false if actor.agent?", "", "test/access/roles_test.rb"],
+  "roles: they outlive the session" => ["#{ACCESS}/roles.rb", "unless Sessions.live?(actor)", "if false", "test/access/roles_test.rb"],
+  "roles: one person does both" => ["#{QUOTING}/public/quoting/switch.rb", "unless certificate.equal? || others.any?", "if false", "test/quoting/rule_changes_test.rb"],
+  "roles: a refused move leaves no trace" => ["#{QUOTING}/public/quoting/switch.rb", /Access::Audit\.refused.*$/, "", "test/quoting/switch_test.rb"],
+  "roles: a refused approval leaves no trace" => ["#{QUOTING}/public/quoting/rule_changes.rb", /Access::Audit\.refused.*$/, "", "test/quoting/rule_changes_test.rb"],
+  "rules: the summary is not signed" => ["#{QUOTING}/services/quoting/certificate.rb", "[before, rulebook, summary, regions]", "[before, rulebook, regions]", "test/quoting/rule_changes_test.rb"],
   "audit: writers are not in line" => ["#{ACCESS}/audit.rb", "pg_advisory_xact_lock(hashtextextended('audit:' || $1, 0))::text", "$1::text", "test/access/audit_test.rb"],
   "audit: the chain is not checked" => ["#{ACCESS}/audit.rb", "return Report.new(false, seq + 1, seq, head) unless linked", "", "test/access/audit_test.rb"],
   "outbox: an event is handed over again and again" => ["#{ACCESS}/outbox.rb", "update_all(published_at: Time.current)", "to_a", "test/access/outbox_test.rb"],
   "switch: hashes are not compared" => ["#{QUOTING}/services/quoting/certificate.rb", "found[name] && found[name] == @claims[name]", "true", "test/quoting/switch_test.rb"],
   "switch: the bound is not checked" => ["#{QUOTING}/public/quoting/switch.rb", /check_bound!\(carrier, certificate\) unless.*$/, "", "test/quoting/switch_test.rb"],
   "proof: one file is not on the list" => ["config/proof.yml", "    - proof/schema.rb\n", "", "test/quoting/real_service_test.rb"],
-  "rules: nobody has to approve, with the real certificates" => ["#{QUOTING}/public/quoting/switch.rb", "unless certificate.equal? || approved_by", "if false", "test/quoting/real_service_test.rb"],
-  "rules: nobody has to approve" => ["#{QUOTING}/public/quoting/switch.rb", "unless certificate.equal? || approved_by", "if false", "test/quoting/rule_changes_test.rb"],
+  "rules: nobody has to approve, with the real certificates" => ["#{QUOTING}/public/quoting/switch.rb", "unless certificate.equal? || approvers.any?", "if false", "test/quoting/real_service_test.rb"],
+  "rules: nobody has to approve" => ["#{QUOTING}/public/quoting/switch.rb", "unless certificate.equal? || approvers.any?", "if false", "test/quoting/rule_changes_test.rb"],
   "rules: the proof of another change" => ["#{QUOTING}/public/quoting/switch.rb", "unless certificate.before == from && certificate.rulebook == to", "if false", "test/quoting/rule_changes_test.rb"],
   "rules: an old answer under a new name" => ["#{QUOTING}/public/quoting/decisions.rb", "answer ? plan.rulebook : Rulebook.legacy_id", "plan.rulebook", "test/quoting/rule_changes_test.rb"],
   "switch: two operators" => ["#{QUOTING}/public/quoting/switch.rb", "unless row.state == from.to_s", "if false", "test/quoting/switch_test.rb"],
@@ -64,6 +73,7 @@ BREAKS = {
 # These are made in the database, so they come one after another.
 IN_DATABASE = {
   "wall: the owner is not behind it" => ["alter table applications no force row level security", "alter table applications force row level security"],
+  "roles: the application gives them" => ["grant update on users to underpin_app", "revoke update on users from underpin_app", "test/access/roles_test.rb"],
   "wall: a table without it" => ["alter table quotes disable row level security", "alter table quotes enable row level security"]
 }.freeze
 
@@ -111,9 +121,9 @@ Array.new([Etc.nprocessors / 2, 6].min) do
 end.each(&:join)
 
 owner = PG.connect(host: ENV.fetch("DATABASE_HOST"), dbname: "underpin", user: "underpin_owner", password: ENV.fetch("OWNER_PASSWORD"))
-IN_DATABASE.select { |name, _| wanted.(name) }.each do |name, (breaking, mending)|
+IN_DATABASE.select { |name, _| wanted.(name) }.each do |name, (breaking, mending, files)|
   owner.exec(breaking)
-  results << report(name, *tests(".", "test/access/tenant_wall_test.rb"))
+  results << report(name, *tests(".", files || "test/access/tenant_wall_test.rb"))
 ensure
   owner.exec(mending)
 end

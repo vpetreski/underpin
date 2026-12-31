@@ -35,8 +35,8 @@ module Doors
     response.parsed_body
   end
 
-  def sign_in(agency)
-    post "/sign_in", params: { agency: agency.slug, email: agency.email, password: Agency::PASSWORD, authenticity_token: csrf("/sign_in") }
+  def sign_in(agency, email: agency.email)
+    post "/sign_in", params: { agency: agency.slug, email:, password: Agency::PASSWORD, authenticity_token: csrf("/sign_in") }
     assert_redirected_to "/"
   end
 

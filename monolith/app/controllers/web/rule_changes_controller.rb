@@ -7,6 +7,7 @@ module Web
 
     def show
       @change = Quoting::RuleChanges.find(actor, params[:id])
+      @may_approve = Access::Roles.held?(actor, Access::Roles::RULES_APPROVER) && !@change.approvers.include?(actor.user_id)
     end
 
     def approve

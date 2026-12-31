@@ -14,10 +14,13 @@
   <ul><% @change.regions.each do |region| %><li><%= region.is_a?(String) ? region : JSON.generate(region) %></li><% end %></ul>
   <% if @change.approved_by %>
     <p><strong>Approved</strong></p>
-  <% else %>
+  <% end %>
+  <% if @may_approve %>
     <%= form_with url: rule_change_approval_path(@change.rulebook) do |form| %>
       <%= form.hidden_field :digest, value: @change.digest %>
       <%= form.button "I have read this list and approve it" %>
     <% end %>
+  <% elsif !@change.approved_by %>
+    <p>Somebody with the role <code>rules_approver</code> has to read this list and approve it. Somebody else moves the switch.</p>
   <% end %>
 <% end %>

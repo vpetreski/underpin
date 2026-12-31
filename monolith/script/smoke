@@ -73,7 +73,8 @@ v2 = lambda do |method, path, token, body = nil|
   answer = ask(method, "/api/v2/#{path}", { "Authorization" => "Bearer #{token}", "Content-Type" => "application/json", "Idempotency-Key" => SecureRandom.uuid }, body && JSON.generate(body))
   [answer.code, JSON.parse(answer.body)]
 end
-switch = ->(*words) { IO.popen(["bin/rails", "switch:#{words.first}[#{words.drop(1).join(",")}]"], &:read).lines.map { |line| JSON.parse(line) } }
+omar = { "OPERATOR" => harbor.dig("operator", "email"), "OPERATOR_PASSWORD" => harbor.dig("operator", "password") }
+switch = ->(*words) { IO.popen([omar, "bin/rails", "switch:#{words.first}[#{words.drop(1).join(",")}]"], &:read).lines.map { |line| JSON.parse(line) } }
 moved = switch.("forward", "harbor", "dunmarrow", "legacy")
 fail!("the switch did not move: #{moved}") unless moved.first&.fetch("state") == "shadow"
 step "the switch moved to shadow with a proof"

@@ -27,6 +27,7 @@ What a pack shows to the others lies in its `app/public`. Packwerk refuses every
 - **No transaction is open while the network is asked.** The appetite client refuses to run inside one.
 - **There is one bind,** `Policies::Bind`. v1, v2 and the web app all call it. It wants a person with a live session, and a confirmation that the web app signed for
   this quote, premium, cover, version and expiry. A token with `act` never binds.
+- **Roles are given by the owner of the tables.** The application can read `users` and not write it.
 - **Locks are taken in one order:** application, switch, decision, quote. The audit entry comes last.
 - **A decision and a quote belong to a version of the application.** Every changed answer makes a new version; nothing has to be deleted.
 - **The shadow is a mark on the decision row.** The user's request writes that row anyway. A job finds the mark and asks the service.
@@ -38,15 +39,17 @@ What a pack shows to the others lies in its `app/public`. Packwerk refuses every
 | `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USER`, `DATABASE_PASSWORD` | migrations run as `underpin_owner`, everything else as `underpin_app`; `db/roles.sql` makes both |
 | `APPETITE_URL` | the extracted service |
 | `TOKEN_SIGNING_KEY` | an EC key (P-256) in PEM; needed in production, made at start elsewhere |
+| `OPERATOR`, `OPERATOR_PASSWORD` | for the switch commands: who moves it. The password is asked for at a terminal |
 | `SECRET_KEY_BASE` | as in every Rails application |
 | `ASSUME_SSL` | `0` for production mode without https, to try things at home |
 | `PROOF_ROOT` | where the proof lies, see `config/proof.yml` |
 
 `bin/rails "switch:status[harbor]"`, `"switch:forward[harbor,larkmoor,legacy]"` and `"switch:back[harbor,larkmoor,shadow]"` move the switch. The last word is the state you
-saw: if somebody else moved it meanwhile, nothing happens.
+saw: if somebody else moved it meanwhile, nothing happens. Moving needs a person with the role `operator`; looking needs nobody. `db:seed` opens each agency with Ana, who sells, Omar, who
+is operator, and Rosa, who approves rules.
 
 Once the service answers, `"switch:rulebook[harbor,larkmoor,FROM,TO]"` takes a carrier to another version of the rules. The certificate for that change lists whose answers
-change. `ruby proof/certify.rb` writes it. A signed-in person reads a summary and the full list at `/rulebooks/TO` and approves it; without that the switch refuses. A step back from there leads to the legacy code's own rules.
+change. `ruby proof/certify.rb` writes it. A person with the role `rules_approver` reads a summary and the full list at `/rulebooks/TO` and approves it; without that, or when the same person moves the switch, it refuses. A step back from there leads to the legacy code's own rules.
 
 ## Limits
 

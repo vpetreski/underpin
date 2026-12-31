@@ -1,29 +1,35 @@
 # frozen_string_literal: true
 
+require "io/console"
+
 # bin/rails switch:status[harbor]   switch:forward[harbor,larkmoor,legacy]   switch:back[harbor,larkmoor,shadow]
+# The switch moves for a person with the role `operator`: OPERATOR is the address, the password is asked for or is in OPERATOR_PASSWORD.
 namespace :switch do
-  def operator(slug)
-    tenant_id = Access::Agencies.id_of(slug) || abort("no such agency")
-    Access::Actor.new(tenant_id:, user_id: nil, agent: "operator:#{ENV.fetch("OPERATOR", "console")}", session_id: nil, scopes: [])
+  def as_operator(agency)
+    password = ENV["OPERATOR_PASSWORD"] || ($stdin.tty? ? $stdin.getpass("Password: ") : abort("OPERATOR_PASSWORD is missing"))
+    operator, = Access::Sessions.sign_in(agency:, email: ENV["OPERATOR"], password:)
+    abort("sign_in_refused: Agency, address or password is wrong.") unless operator
+    show(yield(operator))
+  rescue Access::Refused => e
+    abort("#{e.code}: #{e.message}")
+  ensure
+    Access::Sessions.sign_out(operator) if operator
   end
 
   def show(status) = puts(JSON.generate(status.to_h))
 
   task :status, [:agency] => :environment do |_, args|
-    Quoting::Engines.carriers.each_key { |carrier| show(Quoting::Switch.status(operator(args[:agency]).tenant_id, carrier)) }
+    tenant_id = Access::Agencies.id_of(args[:agency]) || abort("no such agency")
+    Quoting::Engines.carriers.each_key { |carrier| show(Quoting::Switch.status(tenant_id, carrier)) }
   end
 
   task :rulebook, %i[agency carrier from to] => :environment do |_, args|
-    show(Quoting::Switch.change_rulebook!(operator(args[:agency]), args[:carrier], from: args[:from], to: args[:to]))
-  rescue Access::Refused => e
-    abort("#{e.code}: #{e.message}")
+    as_operator(args[:agency]) { |operator| Quoting::Switch.change_rulebook!(operator, args[:carrier], from: args[:from], to: args[:to]) }
   end
 
   { forward: :forward!, back: :back! }.each do |name, step|
     task name, %i[agency carrier from] => :environment do |_, args|
-      show(Quoting::Switch.public_send(step, operator(args[:agency]), args[:carrier], from: args[:from]))
-    rescue Access::Refused => e
-      abort("#{e.code}: #{e.message}")
+      as_operator(args[:agency]) { |operator| Quoting::Switch.public_send(step, operator, args[:carrier], from: args[:from]) }
     end
   end
 end

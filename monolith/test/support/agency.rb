@@ -16,15 +16,33 @@ module Agency
     slug = "agency-#{SecureRandom.hex(6)}"
     id = Agency.owner.exec_params("insert into tenants (slug, name, created_at, updated_at) values ($1, $1, now(), now()) returning id", [slug])[0]["id"].to_i
     secret = SecureRandom.hex(16)
+    ana = { "ana" => [], "omar" => ["operator"], "rosa" => ["rules_approver"], "olga" => %w[operator rules_approver] }.map { |name, roles| make_person(id, slug, name, roles) }.first
     Access::Tenancy.within(id) do
-      user = Access::User.create!(email: "ana@#{slug}.example", name: "Ana", password_digest: BCrypt::Password.create(PASSWORD, cost: 4))
-      licences.each { |state, line| Access::Licence.create!(user_id: user.id, state:, line:, number: "L1", expires_on: 1.year.from_now) }
+      licences.each { |state, line| Access::Licence.create!(user_id: ana, state:, line:, number: "L1", expires_on: 1.year.from_now) }
       appointed.each { |carrier| Access::Appointment.create!(carrier:) }
       appointed.product(%w[bop gl]).each { |carrier, line| Access::BindingAuthority.create!(carrier:, line:, max_premium: authority) } if authority
       Access::Agent.create!(client_id: "agent-#{slug}", name: "Quoting agent", secret_digest: Access::Agent.digest(secret), scopes: Access::Actor::AGENT_SCOPES)
     end
     actor, token = Access::Sessions.sign_in(agency: slug, email: "ana@#{slug}.example", password: PASSWORD)
     Made.new(id:, slug:, email: "ana@#{slug}.example", actor:, token:, client_id: "agent-#{slug}", client_secret: secret)
+  end
+
+  # The application may read people and not write them. => the id
+  def make_person(tenant_id, slug, name, roles)
+    Agency.owner.transaction do |owner|
+      owner.exec_params("select set_config('app.tenant', $1, true)", [tenant_id.to_s])
+      owner.exec_params("insert into users (tenant_id, email, name, password_digest, roles, created_at, updated_at) values ($1, $2, $3, $4, $5, now(), now()) returning id",
+                        [tenant_id, "#{name}@#{slug}.example", name.capitalize, BCrypt::Password.create(PASSWORD, cost: 4), "{#{roles.join(",")}}"])[0]["id"].to_i
+    end
+  end
+
+  # Omar moves the switch, Rosa approves changed rules, Olga may do both. Each signs in when a test needs them.
+  def operator(agency) = signed_in(agency, "omar")
+  def approver(agency) = signed_in(agency, "rosa")
+  def both_roles(agency) = signed_in(agency, "olga")
+
+  def signed_in(agency, name)
+    (@signed_in ||= {})[[agency.id, name]] ||= Access::Sessions.sign_in(agency: agency.slug, email: "#{name}@#{agency.slug}.example", password: PASSWORD).first
   end
 
   def restaurant(**changes)
