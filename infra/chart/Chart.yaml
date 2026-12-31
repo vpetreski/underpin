@@ -1,0 +1,6 @@
+apiVersion: v2
+name: underpin
+description: The monolith (web and jobs), the appetite service beside it, and the migration job before both.
+type: application
+version: 0.1.0
+kubeVersion: ">=1.35.0-0"

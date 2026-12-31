@@ -1,0 +1,44 @@
+{{- /*
+Runs before the pods change, on install and on upgrade. If it fails, the release stops and the old pods keep serving.
+Rollback does not run it: a migration must leave a schema that the release before it can still use.
+*/ -}}
+{{- $context := dict "root" $ "name" "migrate" }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: migrate
+  labels: {{- include "underpin.labels" $context | nindent 4 }}
+  annotations: {{- include "underpin.hook" "-10" | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: migrate
+  labels: {{- include "underpin.labels" $context | nindent 4 }}
+  annotations: {{- include "underpin.hook" "-10" | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "underpin.labels" $context | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  egress:
+    {{- include "underpin.egress.dns" . | nindent 4 }}
+    {{- include "underpin.egress.database" . | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  labels: {{- include "underpin.labels" $context | nindent 4 }}
+  annotations: {{- include "underpin.hook" "0" | nindent 4 }}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: {{ .Values.migrate.deadline }}
+  template:
+    metadata:
+      labels: {{- include "underpin.labels" $context | nindent 8 }}
+    spec:
+      {{- include "underpin.pod" $context | nindent 6 }}
+      restartPolicy: Never
+      containers:
+        - {{- include "underpin.container" $context | nindent 10 }}
