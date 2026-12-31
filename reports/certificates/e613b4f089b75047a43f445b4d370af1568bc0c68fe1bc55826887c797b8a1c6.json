@@ -1,0 +1,167 @@
+{
+  "equal": false,
+  "checked_at": "2026-12-31T17:02:11Z",
+  "prover": "edb6e47d3d98ed792099d97ef9bdd1cd5e9f8caf1e931827a501ec719a891402",
+  "schema": "e03f786b3dd00fea04dc8b9ed2b68652636d1a69e7da1d4bfdece5a311f124e4",
+  "legacy_source": "bd4a714502a6541a86c2a8d5982a3b6393e709cea2e80cbd3bf7948df427a85d",
+  "evaluator_source": "c5cf942977b5ea13bc6cffb172026d8c91936040a7afbdc9d60b4100416aa080",
+  "rulebook": "e613b4f089b75047a43f445b4d370af1568bc0c68fe1bc55826887c797b8a1c6",
+  "before": "be6ee673161426e99593f838b103c8970107ba9fe597b18862dd073ec1214170",
+  "summary": [
+    {
+      "from": "accept",
+      "to": "refer",
+      "carriers": [
+        "fennimoor"
+      ],
+      "regions": 3,
+      "example": {
+        "carrier": "fennimoor",
+        "line": "bop",
+        "state": "CA",
+        "class_code": "2022-311811",
+        "kind": "new_business",
+        "quoted_on": 2451545,
+        "effective_on": 2451545,
+        "revenue": 0,
+        "payroll": 0,
+        "employees": 0,
+        "power_units": 0,
+        "years_in_business": 0,
+        "years_owned": 0,
+        "owner_trade_years": 0,
+        "loss_count_3y": 0,
+        "loss_total_3y": 0,
+        "building_cover": false,
+        "building_age": 0,
+        "systems_age": 0,
+        "sprinklered": false,
+        "coast_feet": 0,
+        "online_pct": 51,
+        "liquor_pct": 0,
+        "has_prior_wc": false
+      }
+    },
+    {
+      "from": "accept",
+      "to": "needs_answer online_pct",
+      "carriers": [
+        "fennimoor"
+      ],
+      "regions": 3,
+      "example": {
+        "carrier": "fennimoor",
+        "line": "bop",
+        "state": "CA",
+        "class_code": "2022-311811",
+        "kind": "new_business",
+        "quoted_on": 2451545,
+        "effective_on": 2451545,
+        "revenue": 0,
+        "payroll": 0,
+        "employees": 0,
+        "power_units": 0,
+        "years_in_business": 0,
+        "years_owned": 0,
+        "owner_trade_years": 0,
+        "loss_count_3y": 0,
+        "loss_total_3y": 0,
+        "building_cover": false,
+        "building_age": 0,
+        "systems_age": 0,
+        "sprinklered": false,
+        "coast_feet": 0,
+        "liquor_pct": 0,
+        "has_prior_wc": false
+      }
+    },
+    {
+      "from": "decline",
+      "to": "needs_answer online_pct",
+      "carriers": [
+        "fennimoor"
+      ],
+      "regions": 3,
+      "example": {
+        "carrier": "fennimoor",
+        "line": "bop",
+        "state": "CA",
+        "class_code": "2022-311811",
+        "kind": "new_business",
+        "quoted_on": 2451545,
+        "effective_on": 2451545,
+        "revenue": 0,
+        "payroll": 0,
+        "employees": 0,
+        "power_units": 0,
+        "years_in_business": 0,
+        "years_owned": 0,
+        "owner_trade_years": 0,
+        "loss_count_3y": 0,
+        "loss_total_3y": 0,
+        "building_cover": true,
+        "building_age": 0,
+        "systems_age": 0,
+        "sprinklered": false,
+        "coast_feet": 0,
+        "liquor_pct": 0,
+        "has_prior_wc": false
+      }
+    }
+  ],
+  "regions": [
+    "carrier: fennimoor; line: bop; state: anything but WY; class_code: 2022-311811, 2022-445110, 2022-445131, 2022-445320, 2022-449210, 2022-455219, 2022-456110, 2022-457110, 2022-458110, 2022-459991, 2022-459999, 2017-311811, 2017-445110, 2017-445120, 2017-445310, 2017-443141, 2017-443142, 2017-452319, 2017-453998, 2017-446110, 2017-447110, 2017-448110, 2017-448120, 2017-448130, 2017-448140, 2017-448150, 2017-448190, 2017-453991; building_cover: false; online_pct: 51 or more => accept (within_appetite) becomes refer (mostly_online)",
+    "carrier: fennimoor; line: bop; state: anything but WY; class_code: 2022-311811, 2022-445110, 2022-445131, 2022-445320, 2022-449210, 2022-455219, 2022-456110, 2022-457110, 2022-458110, 2022-459991, 2022-459999, 2017-311811, 2017-445110, 2017-445120, 2017-445310, 2017-443141, 2017-443142, 2017-452319, 2017-453998, 2017-446110, 2017-447110, 2017-448110, 2017-448120, 2017-448130, 2017-448140, 2017-448150, 2017-448190, 2017-453991; building_cover: false; online_pct: missing => accept (within_appetite) becomes needs_answer online_pct (answer_missing)",
+    "carrier: fennimoor; line: bop; state: anything but WY; class_code: 2022-311811, 2022-445110, 2022-445131, 2022-445320, 2022-449210, 2022-455219, 2022-456110, 2022-457110, 2022-458110, 2022-459991, 2022-459999, 2017-311811, 2017-445110, 2017-445120, 2017-445310, 2017-443141, 2017-443142, 2017-452319, 2017-453998, 2017-446110, 2017-447110, 2017-448110, 2017-448120, 2017-448130, 2017-448140, 2017-448150, 2017-448190, 2017-453991; building_cover: true; building_age: up to 25 or missing; coast_feet: up to 1320; online_pct: missing => decline (too_close_to_coast) becomes needs_answer online_pct (answer_missing)",
+    "carrier: fennimoor; line: bop; state: anything but WY; class_code: 2022-311811, 2022-445110, 2022-445131, 2022-445320, 2022-449210, 2022-455219, 2022-456110, 2022-457110, 2022-458110, 2022-459991, 2022-459999, 2017-311811, 2017-445110, 2017-445120, 2017-445310, 2017-443141, 2017-443142, 2017-452319, 2017-453998, 2017-446110, 2017-447110, 2017-448110, 2017-448120, 2017-448130, 2017-448140, 2017-448150, 2017-448190, 2017-453991; building_cover: true; building_age: up to 25 or missing; coast_feet: 1321 or more; online_pct: 51 or more => accept (within_appetite) becomes refer (mostly_online)",
+    "carrier: fennimoor; line: bop; state: anything but WY; class_code: 2022-311811, 2022-445110, 2022-445131, 2022-445320, 2022-449210, 2022-455219, 2022-456110, 2022-457110, 2022-458110, 2022-459991, 2022-459999, 2017-311811, 2017-445110, 2017-445120, 2017-445310, 2017-443141, 2017-443142, 2017-452319, 2017-453998, 2017-446110, 2017-447110, 2017-448110, 2017-448120, 2017-448130, 2017-448140, 2017-448150, 2017-448190, 2017-453991; building_cover: true; building_age: up to 25 or missing; coast_feet: 1321 or more; online_pct: missing => accept (within_appetite) becomes needs_answer online_pct (answer_missing)",
+    "carrier: fennimoor; line: bop; state: anything but WY; class_code: 2022-311811, 2022-445110, 2022-445131, 2022-445320, 2022-449210, 2022-455219, 2022-456110, 2022-457110, 2022-458110, 2022-459991, 2022-459999, 2017-311811, 2017-445110, 2017-445120, 2017-445310, 2017-443141, 2017-443142, 2017-452319, 2017-453998, 2017-446110, 2017-447110, 2017-448110, 2017-448120, 2017-448130, 2017-448140, 2017-448150, 2017-448190, 2017-453991; building_cover: true; building_age: 26 or more; systems_age: up to 15; coast_feet: up to 1320; online_pct: missing => decline (too_close_to_coast) becomes needs_answer online_pct (answer_missing)",
+    "carrier: fennimoor; line: bop; state: anything but WY; class_code: 2022-311811, 2022-445110, 2022-445131, 2022-445320, 2022-449210, 2022-455219, 2022-456110, 2022-457110, 2022-458110, 2022-459991, 2022-459999, 2017-311811, 2017-445110, 2017-445120, 2017-445310, 2017-443141, 2017-443142, 2017-452319, 2017-453998, 2017-446110, 2017-447110, 2017-448110, 2017-448120, 2017-448130, 2017-448140, 2017-448150, 2017-448190, 2017-453991; building_cover: true; building_age: 26 or more; systems_age: up to 15; coast_feet: 1321 or more; online_pct: 51 or more => accept (within_appetite) becomes refer (mostly_online)",
+    "carrier: fennimoor; line: bop; state: anything but WY; class_code: 2022-311811, 2022-445110, 2022-445131, 2022-445320, 2022-449210, 2022-455219, 2022-456110, 2022-457110, 2022-458110, 2022-459991, 2022-459999, 2017-311811, 2017-445110, 2017-445120, 2017-445310, 2017-443141, 2017-443142, 2017-452319, 2017-453998, 2017-446110, 2017-447110, 2017-448110, 2017-448120, 2017-448130, 2017-448140, 2017-448150, 2017-448190, 2017-453991; building_cover: true; building_age: 26 or more; systems_age: up to 15; coast_feet: 1321 or more; online_pct: missing => accept (within_appetite) becomes needs_answer online_pct (answer_missing)",
+    "carrier: fennimoor; line: bop; state: anything but WY; class_code: 2022-311811, 2022-445110, 2022-445131, 2022-445320, 2022-449210, 2022-455219, 2022-456110, 2022-457110, 2022-458110, 2022-459991, 2022-459999, 2017-311811, 2017-445110, 2017-445120, 2017-445310, 2017-443141, 2017-443142, 2017-452319, 2017-453998, 2017-446110, 2017-447110, 2017-448110, 2017-448120, 2017-448130, 2017-448140, 2017-448150, 2017-448190, 2017-453991; building_cover: true; building_age: 26 or more; systems_age: 16 or more; coast_feet: any number; online_pct: missing => decline (building_not_updated) becomes needs_answer online_pct (answer_missing)"
+  ],
+  "reason_changes": 0,
+  "witness": {
+    "facts": {
+      "carrier": "fennimoor",
+      "line": "bop",
+      "state": "CA",
+      "class_code": "2022-311811",
+      "kind": "new_business",
+      "quoted_on": 2451545,
+      "effective_on": 2451545,
+      "revenue": 0,
+      "payroll": 0,
+      "employees": 0,
+      "power_units": 0,
+      "years_in_business": 0,
+      "years_owned": 0,
+      "owner_trade_years": 0,
+      "loss_count_3y": 0,
+      "loss_total_3y": 0,
+      "building_cover": false,
+      "building_age": 0,
+      "systems_age": 0,
+      "sprinklered": false,
+      "coast_feet": 0,
+      "online_pct": 51,
+      "liquor_pct": 0,
+      "has_prior_wc": false
+    },
+    "before": {
+      "outcome": "accept",
+      "field": null,
+      "reason": "within_appetite"
+    },
+    "after": {
+      "outcome": "refer",
+      "field": null,
+      "reason": "mostly_online"
+    }
+  },
+  "paths": [
+    21065,
+    23081
+  ],
+  "leaves_replayed": 44146
+}

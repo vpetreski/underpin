@@ -1,0 +1,93 @@
+{
+  "equal": false,
+  "checked_at": "2026-12-31T17:02:11Z",
+  "prover": "edb6e47d3d98ed792099d97ef9bdd1cd5e9f8caf1e931827a501ec719a891402",
+  "schema": "e03f786b3dd00fea04dc8b9ed2b68652636d1a69e7da1d4bfdece5a311f124e4",
+  "legacy_source": "bd4a714502a6541a86c2a8d5982a3b6393e709cea2e80cbd3bf7948df427a85d",
+  "evaluator_source": "c5cf942977b5ea13bc6cffb172026d8c91936040a7afbdc9d60b4100416aa080",
+  "rulebook": "f160c2f6d47c81f7686c1c8141a5928d79618a18527f64c332fa45b5b3f613e0",
+  "before": "6562b7ea30848cabd355a0c1dbf007e1da062f16798f301c93805f66d1898d90",
+  "summary": [
+    {
+      "from": "accept",
+      "to": "refer",
+      "carriers": [
+        "tarnsey"
+      ],
+      "regions": 1,
+      "example": {
+        "carrier": "tarnsey",
+        "line": "wc",
+        "state": "WY",
+        "class_code": "2022-236118",
+        "kind": "new_business",
+        "quoted_on": 2451545,
+        "effective_on": 2451545,
+        "revenue": 0,
+        "payroll": 0,
+        "employees": 0,
+        "power_units": 0,
+        "years_in_business": 0,
+        "years_owned": 0,
+        "owner_trade_years": 0,
+        "loss_count_3y": 0,
+        "loss_total_3y": 0,
+        "building_cover": false,
+        "building_age": 0,
+        "systems_age": 0,
+        "sprinklered": false,
+        "coast_feet": 0,
+        "online_pct": 0,
+        "liquor_pct": 0,
+        "has_prior_wc": true
+      }
+    }
+  ],
+  "regions": [
+    "carrier: tarnsey; line: wc; state: WY; class_code: anything but 2022-238160, 2022-484121, 2017-238160, 2017-484121, unknown; payroll: up to 1,500,000; has_prior_wc: true => accept (within_appetite) becomes refer (mostly_state_fund)"
+  ],
+  "reason_changes": 1,
+  "witness": {
+    "facts": {
+      "carrier": "tarnsey",
+      "line": "wc",
+      "state": "WY",
+      "class_code": "2022-236118",
+      "kind": "new_business",
+      "quoted_on": 2451545,
+      "effective_on": 2451545,
+      "revenue": 0,
+      "payroll": 0,
+      "employees": 0,
+      "power_units": 0,
+      "years_in_business": 0,
+      "years_owned": 0,
+      "owner_trade_years": 0,
+      "loss_count_3y": 0,
+      "loss_total_3y": 0,
+      "building_cover": false,
+      "building_age": 0,
+      "systems_age": 0,
+      "sprinklered": false,
+      "coast_feet": 0,
+      "online_pct": 0,
+      "liquor_pct": 0,
+      "has_prior_wc": true
+    },
+    "before": {
+      "outcome": "accept",
+      "field": null,
+      "reason": "within_appetite"
+    },
+    "after": {
+      "outcome": "refer",
+      "field": null,
+      "reason": "mostly_state_fund"
+    }
+  },
+  "paths": [
+    21227,
+    21140
+  ],
+  "leaves_replayed": 42367
+}

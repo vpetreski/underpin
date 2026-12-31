@@ -1,0 +1,94 @@
+{
+  "equal": false,
+  "checked_at": "2026-12-31T17:02:11Z",
+  "prover": "edb6e47d3d98ed792099d97ef9bdd1cd5e9f8caf1e931827a501ec719a891402",
+  "schema": "e03f786b3dd00fea04dc8b9ed2b68652636d1a69e7da1d4bfdece5a311f124e4",
+  "legacy_source": "bd4a714502a6541a86c2a8d5982a3b6393e709cea2e80cbd3bf7948df427a85d",
+  "evaluator_source": "c5cf942977b5ea13bc6cffb172026d8c91936040a7afbdc9d60b4100416aa080",
+  "rulebook": "a85b6009dcd278269b3bb4760f5f0f2f47275cf5c780dd93061867e3eccf235d",
+  "before": "e613b4f089b75047a43f445b4d370af1568bc0c68fe1bc55826887c797b8a1c6",
+  "summary": [
+    {
+      "from": "decline",
+      "to": "accept",
+      "carriers": [
+        "velloway"
+      ],
+      "regions": 2,
+      "example": {
+        "carrier": "velloway",
+        "line": "bop",
+        "state": "FL",
+        "class_code": "2022-513210",
+        "kind": "new_business",
+        "quoted_on": 2461407,
+        "effective_on": 2461407,
+        "revenue": 0,
+        "payroll": 0,
+        "employees": 0,
+        "power_units": 0,
+        "years_in_business": 0,
+        "years_owned": 0,
+        "owner_trade_years": 0,
+        "loss_count_3y": 0,
+        "loss_total_3y": 0,
+        "building_cover": false,
+        "building_age": 0,
+        "systems_age": 0,
+        "sprinklered": false,
+        "coast_feet": 0,
+        "online_pct": 0,
+        "liquor_pct": 0,
+        "has_prior_wc": false
+      }
+    }
+  ],
+  "regions": [
+    "carrier: velloway; line: bop, gl; state: FL; class_code: 2022-513210, 2017-511210; quoted_on: 2,461,407 or more; revenue: up to 5,000,000; employees: up to 50 => decline (class_outside_appetite) becomes accept (within_appetite)",
+    "carrier: velloway; line: bop, gl; state: anything but CA, FL; class_code: 2022-513210, 2017-511210; revenue: up to 5,000,000; employees: up to 50 => decline (class_outside_appetite) becomes accept (within_appetite)"
+  ],
+  "reason_changes": 4,
+  "witness": {
+    "facts": {
+      "carrier": "velloway",
+      "line": "bop",
+      "state": "FL",
+      "class_code": "2022-513210",
+      "kind": "new_business",
+      "quoted_on": 2461407,
+      "effective_on": 2461407,
+      "revenue": 0,
+      "payroll": 0,
+      "employees": 0,
+      "power_units": 0,
+      "years_in_business": 0,
+      "years_owned": 0,
+      "owner_trade_years": 0,
+      "loss_count_3y": 0,
+      "loss_total_3y": 0,
+      "building_cover": false,
+      "building_age": 0,
+      "systems_age": 0,
+      "sprinklered": false,
+      "coast_feet": 0,
+      "online_pct": 0,
+      "liquor_pct": 0,
+      "has_prior_wc": false
+    },
+    "before": {
+      "outcome": "decline",
+      "field": null,
+      "reason": "class_outside_appetite"
+    },
+    "after": {
+      "outcome": "accept",
+      "field": null,
+      "reason": "within_appetite"
+    }
+  },
+  "paths": [
+    23081,
+    23153
+  ],
+  "leaves_replayed": 46234
+}
