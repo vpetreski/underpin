@@ -48,12 +48,13 @@ This is the weakest part of the design. Changes of the evaluator are rare, becau
 | `proof_missing ... evaluator_source_changed` | the running service is not the one that was proved |
 | `service_silent` | the service was asked three times which evaluator it runs, and did not say. The last word is why: a `Timeout` or a refused connection means a dead, slow or very busy service, `answered 409` means that it does not have this rulebook. Look at the service, then try again. Stepping back does not need it |
 | `proof_missing ... legacy_source_changed` | somebody touched the old method. Prove again |
-| `bound_too_high` | too few comparisons, or a difference. Look at the differences before you wait longer. Nobody can reset this count |
+| `bound_too_high` | too few comparisons, or a difference. It stops a repaired rule too. Look at the differences before you wait longer. Nobody can reset this count |
 | `too_silent` | the service did not answer one of the last 1,000 requests in time. Repair it, then wait |
 | `changes_not_approved` | nobody has signed whose answers change |
 | `second_person_needed` | you signed the list yourself. Somebody else signs it, or somebody else moves the switch |
 | `another_evaluator` | the list was made with another version of the service than the one this carrier was moved to. See "A new version of the service" |
 | `role_missing` | you are signed in, but you are no operator |
+| `try_again` | the database took too long, or somebody holds the switch. Nothing was moved. Look at the state, then repeat the command |
 | `moved_meanwhile` | somebody else moved it, or its rulebook, since you looked |
 
 ## What to watch

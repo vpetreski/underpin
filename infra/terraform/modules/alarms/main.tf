@@ -17,7 +17,7 @@ locals {
     }
     failed = {
       pattern   = "{ $.log_processed.event = \"appetite.compared\" && $.log_processed.result = \"failed\" }"
-      means     = "Five times in five minutes the service gave no valid answer in time. The legacy code answered. The switch cannot go forward until the service has answered 1,000 requests in a row."
+      means     = "Five times in five minutes the service gave no valid answer in time. The legacy code answered. While answers are compared, the switch cannot go forward until the service has answered 1,000 requests in a row."
       threshold = 5
       period    = 300
       missing   = "notBreaching"
