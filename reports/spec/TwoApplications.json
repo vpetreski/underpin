@@ -1,0 +1,6 @@
+{ "pass": true, "command": "spec/check.sh TwoApplications", "at": "2026-12-31T16:33:52Z",
+  "model": "TwoApplications", "meaning": "two applications under way at the same time",
+  "expected": "No error has been found.", "found": "No error has been found.",
+  "generated": 1743912, "distinct": 270166, "depth": 30,
+  "actions": { "Init": 1, "Deploy": 0, "Publish": 34804, "Prove": 109038, "BoundHolds": 88486, "BoundBreaks": 134222, "Die": 135083, "Revive": 135083, "Check": 20574, "StepForward": 20574, "LetGo": 89830, "StepBack": 176972, "LegacyDecides": 167280, "Ask": 10152, "GiveUp": 15880, "Arrive": 245021, "ChangeDate": 92090, "Quote": 111516, "Bind": 157306 },
+  "counterexample": null }

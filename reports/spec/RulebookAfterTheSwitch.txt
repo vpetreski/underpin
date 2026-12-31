@@ -1,0 +1,70 @@
+State 1: <Initial predicate>
+/\ alive = TRUE
+/\ rules = 1
+/\ bound = (c1 :> FALSE)
+/\ route = ( <<t1, c1>> :>
+      [state |-> "legacy", epoch |-> 0, proved |-> [code |-> 0, rules |-> 0]] )
+/\ asked = (a1 :> {})
+/\ code = 1
+/\ cert = [code |-> 0, rules |-> 0, equal |-> FALSE]
+/\ app = ( a1 :>
+      [ route |-> <<t1, c1>>,
+        date |-> 1,
+        stage |-> "open",
+        answer |-> [by |-> "nobody"],
+        legacyOnly |-> FALSE,
+        bindings |-> <<>> ] )
+/\ seen = (o1 :> [by |-> "nobody"])
+
+State 2: <Prove line 94, col 5 to line 96, col 71 of module Switch>
+/\ cert = [code |-> 1, rules |-> 1, equal |-> TRUE]
+
+State 3: <Check line 121, col 5 to line 125, col 71 of module Switch>
+/\ seen = (o1 :> [route |-> <<t1, c1>>, state |-> "legacy", epoch |-> 0])
+
+State 4: <StepForward line 128, col 5 to line 136, col 64 of module Switch>
+/\ route = ( <<t1, c1>> :>
+      [state |-> "shadow", epoch |-> 0, proved |-> [code |-> 0, rules |-> 0]] )
+/\ seen = (o1 :> [by |-> "nobody"])
+
+State 5: <BoundHolds line 99, col 5 to line 102, col 70 of module Switch>
+/\ bound = (c1 :> TRUE)
+
+State 6: <Check line 121, col 5 to line 125, col 71 of module Switch>
+/\ seen = (o1 :> [route |-> <<t1, c1>>, state |-> "shadow", epoch |-> 0])
+
+State 7: <StepForward line 128, col 5 to line 136, col 64 of module Switch>
+/\ route = ( <<t1, c1>> :>
+      [state |-> "canary", epoch |-> 0, proved |-> [code |-> 0, rules |-> 0]] )
+/\ seen = (o1 :> [by |-> "nobody"])
+
+State 8: <Publish line 85, col 5 to line 91, col 58 of module Switch>
+/\ rules = 2
+/\ bound = (c1 :> FALSE)
+
+State 9: <Ask line 169, col 5 to line 175, col 70 of module Switch>
+/\ asked = (a1 :> {[code |-> 1, rules |-> 2, epoch |-> 0, date |-> 1]})
+
+State 10: <Arrive line 185, col 5 to line 193, col 65 of module Switch>
+/\ alive = TRUE
+/\ rules = 2
+/\ bound = (c1 :> FALSE)
+/\ route = ( <<t1, c1>> :>
+      [state |-> "canary", epoch |-> 0, proved |-> [code |-> 0, rules |-> 0]] )
+/\ asked = (a1 :> {})
+/\ code = 1
+/\ cert = [code |-> 1, rules |-> 1, equal |-> TRUE]
+/\ app = ( a1 :>
+      [ route |-> <<t1, c1>>,
+        date |-> 1,
+        stage |-> "decided",
+        answer |->
+            [ code |-> 1,
+              rules |-> 2,
+              epoch |-> 0,
+              by |-> "service",
+              date |-> 1 ],
+        legacyOnly |-> FALSE,
+        bindings |-> <<>> ] )
+/\ seen = (o1 :> [by |-> "nobody"])
+

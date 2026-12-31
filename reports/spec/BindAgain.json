@@ -1,0 +1,6 @@
+{ "pass": true, "command": "spec/check.sh BindAgain", "at": "2026-12-31T16:34:31Z",
+  "model": "BindAgain", "meaning": "a repeated bind binds twice",
+  "expected": "Invariant BoundOnce is violated.", "found": "Invariant BoundOnce is violated.",
+  "generated": 214, "distinct": 97, "depth": 5,
+  "actions": { "Init": 2, "Deploy": 33, "Publish": 33, "Prove": 35, "BoundHolds": 1, "BoundBreaks": 0, "Die": 38, "Revive": 15, "Check": 12, "StepForward": 5, "LetGo": 7, "StepBack": 1, "LegacyDecides": 30, "Ask": 0, "GiveUp": 0, "Arrive": 0, "ChangeDate": 0, "Quote": 15, "Bind": 8 },
+  "counterexample": ["LegacyDecides", "Quote", "Bind", "Bind"] }

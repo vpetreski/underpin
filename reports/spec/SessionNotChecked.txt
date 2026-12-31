@@ -1,0 +1,57 @@
+State 1: <Initial predicate>
+/\ alive = TRUE
+/\ rules = 1
+/\ bound = (c1 :> FALSE)
+/\ route = ( <<t1, c1>> :>
+      [state |-> "legacy", epoch |-> 0, proved |-> [code |-> 0, rules |-> 0]] )
+/\ asked = (a1 :> {})
+/\ code = 1
+/\ cert = [code |-> 0, rules |-> 0, equal |-> FALSE]
+/\ app = ( a1 :>
+      [ route |-> <<t1, c1>>,
+        date |-> 1,
+        stage |-> "open",
+        answer |-> [by |-> "nobody"],
+        legacyOnly |-> FALSE,
+        bindings |-> <<>> ] )
+/\ seen = (o1 :> [by |-> "nobody"])
+
+State 2: <LegacyDecides line 162, col 5 to line 166, col 72 of module Switch>
+/\ app = ( a1 :>
+      [ route |-> <<t1, c1>>,
+        date |-> 1,
+        stage |-> "decided",
+        answer |->
+            [code |-> 0, rules |-> 0, epoch |-> 0, by |-> "legacy", date |-> 1],
+        legacyOnly |-> FALSE,
+        bindings |-> <<>> ] )
+
+State 3: <Quote line 204, col 5 to line 206, col 72 of module Switch>
+/\ app = ( a1 :>
+      [ route |-> <<t1, c1>>,
+        date |-> 1,
+        stage |-> "quoted",
+        answer |->
+            [code |-> 0, rules |-> 0, epoch |-> 0, by |-> "legacy", date |-> 1],
+        legacyOnly |-> FALSE,
+        bindings |-> <<>> ] )
+
+State 4: <Bind line 209, col 5 to line 214, col 72 of module Switch>
+/\ alive = TRUE
+/\ rules = 1
+/\ bound = (c1 :> FALSE)
+/\ route = ( <<t1, c1>> :>
+      [state |-> "legacy", epoch |-> 0, proved |-> [code |-> 0, rules |-> 0]] )
+/\ asked = (a1 :> {})
+/\ code = 1
+/\ cert = [code |-> 0, rules |-> 0, equal |-> FALSE]
+/\ app = ( a1 :>
+      [ route |-> <<t1, c1>>,
+        date |-> 1,
+        stage |-> "bound",
+        answer |->
+            [code |-> 0, rules |-> 0, epoch |-> 0, by |-> "legacy", date |-> 1],
+        legacyOnly |-> FALSE,
+        bindings |-> <<"agent">> ] )
+/\ seen = (o1 :> [by |-> "nobody"])
+
