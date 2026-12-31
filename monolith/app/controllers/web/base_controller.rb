@@ -9,6 +9,7 @@ module Web
     before_action { response.headers["Cache-Control"] = "no-store" }
     content_security_policy { |policy| policy.default_src(:none); policy.style_src(:self, :unsafe_inline); policy.form_action(:self); policy.frame_ancestors(:none); policy.base_uri(:none) }
     rescue_from(Access::Refused) { |refused| refuse(refused) }
+    include WaitsNoLonger
 
     helper_method :actor
 

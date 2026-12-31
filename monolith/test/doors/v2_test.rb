@@ -30,6 +30,7 @@ class V2Test < ActionDispatch::IntegrationTest
     confirmation = confirm(@agency, Quoting::Quotes.find(@agency.actor, quote["id"]))
 
     refusals(id, quote["id"], confirmation)
+    held_up(call(:post, "/applications", 201, body: restaurant).fetch("id"))
 
     policy = call(:post, "/quotes/{id}/bind", 201, id: quote["id"], body: { confirmation: })
     call(:get, "/policies/{id}", 200, id: policy["id"])
@@ -93,6 +94,15 @@ class V2Test < ActionDispatch::IntegrationTest
     key = SecureRandom.uuid
     call(:post, "/applications", 201, body: restaurant, key:)
     call(:post, "/quotes/{id}/bind", 422, id: quote_id, body: { confirmation: }, key:)
+  end
+
+  def held_up(id)
+    while_the_switch_is_held(@agency, "larkmoor") do
+      call(:get, "/applications/{id}/appetite", 503, id:)
+      call(:post, "/applications/{id}/quotes", 503, id:, body: {})
+    end
+    assert_equal "1", response.headers["Retry-After"]
+    call(:get, "/applications/{id}/appetite", 200, id:)
   end
 
   def call(method, path, status, body: nil, id: nil, token: @token, key: SecureRandom.uuid)
