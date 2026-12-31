@@ -98,11 +98,26 @@ class StepBackTest < ActiveSupport::TestCase
     assert_equal ["within_appetite"], within(@agency) { Quoting::DecisionRow.where(application_id: application.id).pluck(:reason) }
   end
 
+  test "all carriers step back one after the other while one application is decided" do
+    carriers = Appetite::Fields::CARRIERS.map(&:to_s)
+    (carriers - ["larkmoor"]).each { |carrier| switch_to(@agency, carrier, :service) }
+    application = make_application(@agency)
+    # Each new try is met by the next move.
+    following = carriers.reverse.each_cons(2).to_h
+    Quoting::Engines.legacy = lambda do |facts|
+      following.delete(facts[:carrier].to_s)&.then { |carrier| step_back(carrier) }
+      { outcome: :accept, field: nil, reason: :within_appetite }
+    end
+    decisions = Quoting::Decisions.ensure(@agency.id, application.id)
+    assert_empty following
+    assert_equal carriers.sort, decisions.keys.sort
+  end
+
   private
 
   def decide(application) = Quoting::Decisions.ensure(@agency.id, application.id, carriers: ["larkmoor"]).fetch("larkmoor").answer.then { |answer| [answer.outcome, answer.reason] }
 
-  def step_back
-    Quoting::Switch.back!(operator(@agency), :larkmoor, from: Quoting::Switch.status(@agency.id, :larkmoor).state)
+  def step_back(carrier = :larkmoor)
+    Quoting::Switch.back!(operator(@agency), carrier, from: Quoting::Switch.status(@agency.id, carrier).state)
   end
 end

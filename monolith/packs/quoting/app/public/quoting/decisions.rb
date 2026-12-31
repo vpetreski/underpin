@@ -4,7 +4,8 @@ module Quoting
   # One current decision per application and carrier: the answer and the rulebook, not the way it came.
   module Decisions
     CANARY_PERCENT = 10
-    TRIES = 3
+    # Every carrier's switch can move while one application is decided, one after the other, and each move costs a try.
+    TRIES = Appetite::Fields::CARRIERS.size + 2
 
     Decision = Data.define(:id, :carrier, :answer, :rulebook, :application_version)
     Plan = Data.define(:carrier, :state, :switch_version, :rulebook, :evaluator_source)
