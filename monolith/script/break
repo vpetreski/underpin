@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# Takes one control away at a time, in a copy, and runs the tests that should notice. A control that can go without a red
-# test is not a control. Run it with BREAK=1 script/test, or BREAK=wall for the ones whose name contains "wall".
+# Takes one control away at a time, in a copy of the program and of the database, and runs the tests that should notice.
+# A control that can go without a red test is not a control. In a shared database one break could turn the tests of another one red. Run it with BREAK=1 script/test, or BREAK=wall for the ones whose name contains "wall".
 
 require "bundler/setup"
 require "etc"
@@ -121,22 +121,40 @@ BREAKS = {
   "v1: money looks modern" => ["app/controllers/api/v1/base_controller.rb", '}.00"', '}"', "test/doors/v1_frozen_test.rb"]
 }.freeze
 
-# These are made in the database, so they come one after another.
+# These are made in the database. name => [statement, tests]
 IN_DATABASE = {
-  "wall: the owner is not behind it" => ["alter table applications no force row level security", "alter table applications force row level security"],
-  "roles: the application gives them" => ["grant update on users to underpin_app", "revoke update on users from underpin_app", "test/access/roles_test.rb"],
-  "audit: the application changes a seal" => ["grant update on audit_seals to underpin_app", "revoke update on audit_seals from underpin_app", "test/access/audit_test.rb"],
-  "audit: the application deletes an entry" => ["grant delete on audit_entries to underpin_app", "revoke delete on audit_entries from underpin_app", "test/access/audit_test.rb"],
-  "wall: a table without it" => ["alter table quotes disable row level security", "alter table quotes enable row level security"]
+  "wall: the owner is not behind it" => ["alter table applications no force row level security", "test/access/tenant_wall_test.rb"],
+  "wall: a table without it" => ["alter table quotes disable row level security", "test/access/tenant_wall_test.rb"],
+  "roles: the application gives them" => ["grant update on users to underpin_app", "test/access/roles_test.rb"],
+  "audit: the application changes a seal" => ["grant update on audit_seals to underpin_app", "test/access/audit_test.rb"],
+  "audit: the application deletes an entry" => ["grant delete on audit_entries to underpin_app", "test/access/audit_test.rb"]
 }.freeze
 
-def tests(dir, files)
+def owner(database, statement)
+  connection = PG.connect(host: ENV.fetch("DATABASE_HOST"), dbname: database, user: "underpin_owner", password: ENV.fetch("OWNER_PASSWORD"))
+  connection.exec(statement)
+ensure
+  connection&.close
+end
+
+# A copy of the empty database, for one break alone.
+def database(name)
+  ONE_COPY.synchronize { owner("underpin_queue", "create database #{name} template underpin") }
+  owner("underpin_queue", "revoke all on database #{name} from public")
+  owner("underpin_queue", "grant connect on database #{name} to underpin_app")
+  yield
+ensure
+  owner("underpin_queue", "drop database if exists #{name} with (force)")
+end
+ONE_COPY = Mutex.new
+
+def tests(dir, files, database)
   if files == "packwerk"
     output, status = Open3.capture2e("bundle", "exec", "packwerk", "check", chdir: dir)
     return [status.success?, output[/\d+ offenses? detected/], output]
   end
 
-  output, status = Open3.capture2e({ "TEST_WORKERS" => "2" }, "bin/rails", "test", *files.split, chdir: dir)
+  output, status = Open3.capture2e({ "TEST_WORKERS" => "2", "DATABASE_NAME" => database }, "bin/rails", "test", *files.split, chdir: dir)
   counted = output[/\d+ runs, .*$/]
   [status.success?, counted, output]
 end
@@ -150,36 +168,36 @@ end
 
 wanted = ->(name) { ["1", "all"].include?(ENV["BREAK"]) || name.include?(ENV.fetch("BREAK")) }
 queue = Queue.new
-BREAKS.select { |name, _| wanted.(name) }.each { |item| queue << item }
+[*BREAKS, *IN_DATABASE].select { |name, _| wanted.(name) }.each_with_index { |(name, how), number| queue << [name, how, "break_#{number}"] }
 queue.close
 results = Queue.new
 
 Array.new([Etc.nprocessors / 2, 6].min) do
   Thread.new do
-    while (name, (file, before, after, files) = queue.pop)
-      root = "/tmp/break-#{name.hash.abs}"
+    while (name, how, copy = queue.pop)
+      *change, files = how
+      root = "/tmp/#{copy}"
       dir = "#{root}/monolith"
       FileUtils.mkdir_p(dir)
       FileUtils.cp_r(%w[../appetite ../prover ../proof ../reports ../infra], root) # the tests with the real parts look for them there
       FileUtils.cp_r(Dir["*", ".rubocop.yml"], dir)
-      text = File.read("#{dir}/#{file}")
-      # Exactly one place. A break that no longer fits the code is an error, not a pass.
-      raise "#{name}: found #{text.scan(before).size} times in #{file}" unless text.scan(before).size == 1
+      database(copy) do
+        if change.one?
+          owner(copy, change.first)
+        else
+          file, before, after = change
+          text = File.read("#{dir}/#{file}")
+          # Exactly one place. A break that no longer fits the code is an error, not a pass.
+          raise "#{name}: found #{text.scan(before).size} times in #{file}" unless text.scan(before).size == 1
 
-      File.write("#{dir}/#{file}", text.sub(before) { after })
-      results << report(name, *tests(dir, files))
+          File.write("#{dir}/#{file}", text.sub(before) { after })
+        end
+        results << report(name, *tests(dir, files, copy))
+      end
       FileUtils.rm_rf(root)
     end
   end
 end.each(&:join)
-
-owner = PG.connect(host: ENV.fetch("DATABASE_HOST"), dbname: "underpin", user: "underpin_owner", password: ENV.fetch("OWNER_PASSWORD"))
-IN_DATABASE.select { |name, _| wanted.(name) }.each do |name, (breaking, mending, files)|
-  owner.exec(breaking)
-  results << report(name, *tests(".", files || "test/access/tenant_wall_test.rb"))
-ensure
-  owner.exec(mending)
-end
 
 all = Array.new(results.size) { results.pop }
 puts "#{all.count(true)} of #{all.size} noticed"

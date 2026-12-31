@@ -31,6 +31,8 @@ docker run -d --name "$db" --network "$net" --tmpfs /var/lib/postgresql -e POSTG
 # The image starts PostgreSQL once to set it up and then again; only the second one listens on the network.
 until docker exec "$db" pg_isready -q -h 127.0.0.1 -U postgres; do sleep 0.2; done
 docker exec -i "$db" psql -q -U postgres -v ON_ERROR_STOP=1 -v owner_password="$owner" -v app_password="$app" <monolith/db/roles.sql
+# script/break gives each break a copy of the database. Only there may the owner make one.
+[ -z "${BREAK:-}" ] || docker exec "$db" psql -q -U postgres -c "alter role underpin_owner createdb"
 
 docker run --rm --name "$run" --network "$net" -e DATABASE_HOST="$db" -e DATABASE_PORT=5432 -e DATABASE_PASSWORD="$app" \
   -e OWNER_PASSWORD="$owner" -e TEST_WORKERS="${TEST_WORKERS:-6}" -e BREAK="${BREAK:-}" "$image" script/check "$@"

@@ -7,7 +7,7 @@ module Agency
 
   def self.owner
     @owner ||= {}
-    @owner[Process.pid] ||= PG.connect(host: ENV.fetch("DATABASE_HOST"), dbname: "underpin", user: "underpin_owner", password: ENV.fetch("OWNER_PASSWORD"))
+    @owner[Process.pid] ||= PG.connect(host: ENV.fetch("DATABASE_HOST"), dbname: ENV.fetch("DATABASE_NAME", "underpin"), user: "underpin_owner", password: ENV.fetch("OWNER_PASSWORD"))
   end
 
   def within(agency, &) = Access::Tenancy.within(agency.id, &)

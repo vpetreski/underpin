@@ -16,7 +16,7 @@ default: &default
 <%= env %>:
   primary:
     <<: *default
-    database: underpin
+    database: <%= ENV.fetch("DATABASE_NAME", "underpin") %>
   queue:
     <<: *default
     database: underpin_queue
