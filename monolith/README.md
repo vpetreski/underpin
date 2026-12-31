@@ -29,7 +29,11 @@ What a pack shows to the others lies in its `app/public`. Packwerk refuses every
   this quote, premium, cover, version and expiry. A token with `act` never binds.
 - **A person's token for an agent is for the agents' server** (`agents/`) and opens nothing here. The exchange turns it into one for v2. `docs/contracts.md` has the table.
 - **Roles are given by the owner of the tables.** The application can read `users` and not write it.
-- **Locks are taken in one order:** application, switch, decision, quote. The audit entry comes last.
+- **Locks are taken in one order:** application, switch, decision, quote.
+- **Nobody waits for the audit.** A request adds its entry and takes no lock. `Access::SealJob` gives the new entries their place in the chain, about every second. When every
+  request made its own link, all writers of an agency stood in one line behind the disk, and a slow moment of it turned requests away.
+- **`Access::Audit.verify` answers two questions:** does the chain hold (`intact`, `broken_at`), and does anything wait for its seal (`unsealed`, `oldest_unsealed` in seconds). A chain can be
+  whole while the job stands still, so look at both.
 - **A decision and a quote belong to a version of the application.** Every changed answer makes a new version; nothing has to be deleted.
 - **The shadow is a mark on the decision row.** The user's request writes that row anyway. A job finds the mark and asks the service.
 - **The comparison has workers of its own** (`config/queue.yml`). When the service hangs, they all wait for it; prices, policies and the outbox do not.
@@ -72,5 +76,5 @@ change. `ruby proof/certify.rb` writes it. A person with the role `rules_approve
   silence the carriers that come after it in the same application are not asked. In `canary` a job asks for them later, so their counts notice
   as well. In `service` nobody asks for them again: the old method's answer stays, and their counts notice nothing. A step forward still needs a
   service that answers at that moment.
-- The audit chain shows a changed or removed entry. Somebody who owns the table can cut off its end; only a head that was noted elsewhere shows that.
+- The audit chain shows a changed or removed entry once it is sealed, about a second after it was written. Before that an entry is as safe as any other row. No alarm looks at `oldest_unsealed` yet. Somebody who owns the table can cut off its end; only a head that was noted elsewhere shows that.
 - The carriers are functions in this process, with the manners of real ones. No network lies between.
