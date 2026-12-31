@@ -76,7 +76,12 @@ class CreateAccess < ActiveRecord::Migration[8.1]
       t.text :payload, null: false
       t.string :previous, null: false
       t.string :digest, null: false
+      # To find an approval among everything else. The database works it out from the text that was hashed; nobody writes it.
+      # A column, because behind the wall PostgreSQL looks up only a plain comparison in an index. An expression on the text
+      # would be worked out for every entry of the agency.
+      t.virtual :action, type: :text, as: "payload::jsonb ->> 'action'", stored: true
       t.index %i[tenant_id seq], unique: true
+      t.index %i[tenant_id action seq]
     end
 
     tenant_table :outbox_events do |t|
