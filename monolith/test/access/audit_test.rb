@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "rake"
 
 class AuditTest < ActiveSupport::TestCase
   ONE = "payload like '%\"number\":1}%'"
@@ -46,6 +47,8 @@ class AuditTest < ActiveSupport::TestCase
                    where #{ONE} or payload like '%\"number\":2}%'"],
       renumbered: ["update audit_seals set seq = seq + 1000 where seq >= #{place}"],
       linked_to_another: ["update audit_seals set previous = repeat('0', 64) where seq = #{place}"],
+      put_before_the_first: ["with entry as (insert into audit_entries (tenant_id, payload) values (#{@agency.id}, '{}') returning id)
+                              insert into audit_seals (tenant_id, seq, entry_id, previous, digest) select #{@agency.id}, 0, id, '', '' from entry"],
       inserted: ["update audit_seals set seq = seq + 1000 where seq >= #{place}", "update audit_seals set seq = seq - 999 where seq > 1000",
                  "with entry as (insert into audit_entries (tenant_id, payload) values (#{@agency.id}, '{}') returning id)
                   insert into audit_seals (tenant_id, seq, entry_id, previous, digest)
@@ -53,7 +56,7 @@ class AuditTest < ActiveSupport::TestCase
     }.each do |how, tamper|
       report = as_owner(*tamper)
       # The inserted one fits what stands before it, not what comes after.
-      assert_equal [false, how == :inserted ? place + 1 : place], [report.intact, report.broken_at], how
+      assert_equal [false, { inserted: place + 1, put_before_the_first: 1 }.fetch(how, place)], [report.intact, report.broken_at], how
     end
     assert verify.intact
     assert_raises(PG::ForeignKeyViolation) { as_owner("delete from audit_entries where #{ONE}") }
@@ -152,6 +155,26 @@ class AuditTest < ActiveSupport::TestCase
     first&.commit
   end
 
+  test "a long chain is read in batches, to its end" do
+    within(@agency) { (Access::Audit::BATCH + 1).times { |number| Access::Audit.append(@agency.actor, "thing.done", subject: "x/1", number:) } }
+    2.times { seal }
+    most = 0
+    count = ->(event) { most = [most, event.payload[:row_count].to_i].max }
+    report = ActiveSupport::Notifications.subscribed(count, "sql.active_record") { verify }
+    assert_equal [true, within(@agency) { Access::AuditEntry.count }, Access::Audit::BATCH], [report.intact, report.seq, most]
+    last = as_owner("update audit_seals set digest = repeat('0', 64) where seq = #{report.seq}")
+    assert_equal report.seq, last.broken_at
+  end
+
+  test "the command says what it found, and ends with 1 for a broken chain and for a sealer that stands still" do
+    assert_equal [0, true], command
+    travel_to(2.minutes.ago) { append("thing.done", number: 4) }
+    assert_equal [1, true], command
+    seal
+    assert_equal [0, true], command
+    assert_equal [1, false], as_owner("update audit_entries set payload = replace(payload, '\"number\":1', '\"number\":7') where #{ONE}") { command }
+  end
+
   test "an entry that nobody seals is reported with its age" do
     travel_to(90.seconds.ago) { append("thing.done", number: 4) }
     append("thing.done", number: 5)
@@ -177,6 +200,18 @@ class AuditTest < ActiveSupport::TestCase
   def seal = Access::Audit.seal(@agency.id)
   def verify(**) = within(@agency) { Access::Audit.verify(**) }
 
+  # => how audit:verify ended, and what it said about the chain
+  def command
+    Rails.application.load_tasks unless Rake::Task.task_defined?("audit:verify")
+    status = 0
+    said, = capture_io do
+      Rake::Task["audit:verify"].execute(Rake::TaskArguments.new([:agency], [@agency.slug]))
+    rescue SystemExit => e
+      status = e.status
+    end
+    [status, JSON.parse(said).fetch("intact")]
+  end
+
   def own_connection
     yield
   ensure
@@ -188,7 +223,7 @@ class AuditTest < ActiveSupport::TestCase
     tables = [Access::AuditEntry, Access::AuditSeal, Access::UnsealedEntry]
     kept = within(@agency) { tables.to_h { |table| [table.table_name, table.order(:id).map { |row| row.attributes.except("action") }] } }
     owner_does { |owner| statements.each { |sql| assert_operator owner.exec(sql).cmd_tuples, :>, 0, sql } }
-    verify(**)
+    block_given? ? yield : verify(**)
   ensure
     owner_does do |owner|
       kept.keys.reverse_each { |table| owner.exec("delete from #{table}") }

@@ -71,6 +71,14 @@ class TenantWallTest < ActiveSupport::TestCase
     end
   end
 
+  test "an error of one agency stops no other one, and the job fails all the same" do
+    broken, next_one = make_agency, make_agency
+    seen = []
+    error = assert_raises(RuntimeError) { Access::Tenancy.each_tenant_id { |id| seen << id; raise "broken" if id == broken.id } }
+    assert_equal "broken", error.message
+    assert_includes seen, next_one.id
+  end
+
   test "there is no view that could go around the wall" do
     assert_equal 0, Access::Record.lease_connection.select_value("select count(*) from pg_class where relkind in ('v', 'm') and relnamespace = 'public'::regnamespace")
   end

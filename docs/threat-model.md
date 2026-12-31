@@ -24,7 +24,7 @@ Tests are in `monolith/test`, those marked A in `agents/test/agents_test.rb`.
 | **One person changes the rules alone** | Whoever moves the switch to changed rules needs the approval of somebody else, even with both roles | `quoting/rule_changes_test` |
 | **The approver is shown something else than what is signed** | The digest covers both rulebooks, the summary and the full list | `quoting/rule_changes_test` |
 | **Another program or rulebook runs than the one that was proved** | The switch hashes the files when it is moved and pins the evaluator; another one's answer is a failed answer | `quoting/switch_test`, `quoting/shadow_test`, `quoting/dead_service_test` |
-| **The record is changed** | The application can only add entries and seals. A job seals the new entries, and each seal contains the hash of the one before. An entry without a seal is reported with its age | `access/audit_test` |
+| **The record is changed** | The application can only add entries and seals. A job seals the new entries, and each seal contains the hash of the one before. `bin/rails audit:verify` checks the chain and reports an entry without a seal with its age | `access/audit_test` |
 | **A refused attempt leaves no trace** | A refused bind, move and approval are written although their transaction was undone | `doors/v2_test`, `quoting/switch_test`, `quoting/rule_changes_test` |
 | **A web page uses somebody's browser** | A form token in the web app. The agents' server checks `Origin` and `Host` | `doors/web_test`, A `a_page_of_another_site` |
 | **Secrets in a log** | Rails filters them. The agents' server writes method, tool, status and time, and only names it knows | A `no_token_no_secret_and_no_applicant` |
@@ -32,8 +32,8 @@ Tests are in `monolith/test`, those marked A in `agents/test/agents_test.rb`.
 
 ## What remains open
 
-- **An entry of the audit is not in the chain at once.** Until the job has sealed it, about a second, it is as safe as any other row: whoever owns the table can change or remove it unseen. If the job stands still, that time grows; `verify` says how old the oldest entry without a seal is, but no alarm asks it.
-- **The end of the audit chain can be cut off** by whoever owns the table. Only a head that was noted elsewhere shows it, and nothing here notes one elsewhere.
+- **An entry of the audit is not in the chain at once.** Until the job has sealed it, about a second, it is as safe as any other row: whoever owns the table can change or remove it unseen. If the job stands still, that time grows; `audit:verify` fails when an entry has waited for more than a minute, but somebody has to run it: no schedule here does.
+- **The end of the audit chain can be cut off** by whoever owns the table. Only a head that was noted elsewhere shows it. `audit:verify` prints the head; nothing here keeps it elsewhere.
 - **There is no real identity provider.** Passwords, no second factor, no recovery. Two people means two accounts: one person with two accounts passes.
 - **No OAuth sign-in for agents.** The person copies a token to the agent. Whoever intercepts it can use it for ten minutes as far as the agents' server allows, which means everything but binding. Tokens are not tied to the client that holds them.
 - **One signing key.** It has no id, so changing it ends every running token at once, and the public half is copied by hand. Whoever has it can sign anything except a live session.

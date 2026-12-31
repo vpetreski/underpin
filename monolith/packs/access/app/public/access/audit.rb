@@ -58,7 +58,7 @@ module Access
         head = START
         met = expected.nil?
         broken_at = nil
-        AuditSeal.left_joins(:entry).order(:seq).pluck(:seq, :previous, :digest, :payload).each do |place, previous, digest, payload|
+        each_link do |place, previous, digest, payload|
           linked = place == seq + 1 && previous == head && digest == digest(head, payload)
           break broken_at = seq + 1 unless linked
 
@@ -80,6 +80,16 @@ module Access
       # Two at once would give the same places. The second leaves the work to the first. No request asks for this lock.
       def only_sealer?(tenant_id)
         Record.lease_connection.select_value("select pg_try_advisory_xact_lock(hashtextextended('seal:' || $1, 0))", "Seal", [tenant_id.to_s])
+      end
+
+      # In batches, because a chain grows for years. The first has no lower end, so a seal with the number 0 is found too.
+      def each_link(&)
+        links = AuditSeal.left_joins(:entry).order(:seq).limit(BATCH)
+        rows = links.pluck(:seq, :previous, :digest, :payload)
+        until rows.empty?
+          rows.each(&)
+          rows = links.where("seq > ?", rows.last.first).pluck(:seq, :previous, :digest, :payload)
+        end
       end
 
       # Asks the entries themselves and not the list of work. => how many, and the age of the oldest

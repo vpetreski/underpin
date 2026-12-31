@@ -11,9 +11,18 @@ shared: &shared
   count_comparisons:
     class: Quoting::CountJob
     schedule: every 2 seconds
+  ask_lost_quotes_again:
+    class: Quoting::AskAgainJob
+    schedule: every minute
+  issue_lost_policies_again:
+    class: Policies::IssueAgainJob
+    schedule: every minute
   log_switch_positions:
     class: Quoting::LogPositionsJob
     schedule: every minute
+  clear_old_rows:
+    class: Access::ClearJob
+    schedule: every day at 3:40am
   clear_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches"
     schedule: every hour at minute 12

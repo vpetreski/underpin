@@ -76,6 +76,7 @@ class CreateQuoting < ActiveRecord::Migration[8.1]
       t.integer :attempts, null: false, default: 0
       t.timestamps
       t.index %i[tenant_id application_id application_version carrier cover_limit deductible], unique: true, name: "index_quote_requests_once"
+      t.index %i[tenant_id updated_at], where: "status = 'waiting'", name: "index_quote_requests_waiting"
       t.check_constraint "status in ('new', 'waiting', 'quoted', 'withdrawn', 'timed_out')", name: "quote_requests_status"
     end
     tenant_reference :quote_requests, :applications, :application_id

@@ -27,6 +27,11 @@ BREAKS = {
 }.freeze
 
 wanted = BREAKS.select { |name, _| %w[1 all].include?(ENV["BREAK"]) || name.include?(ENV.fetch("BREAK")) }
+# A test that is red already would notice everything. So all of them run first with nothing taken away.
+output, status = Open3.capture2e("ruby", "test/agents_test.rb", "-n", "/#{wanted.map { |_, how| how.last }.uniq.join("|")}/")
+abort("red with nothing taken away, so nothing is said about the controls:\n#{output}") unless status.success? && output.match?(/[1-9]\d* runs, /)
+puts "all tests are green with nothing taken away"
+
 # One after the other: they share a monolith, and with it one audit.
 all = wanted.each_with_index.map do |(name, (file, before, after, tests)), number|
   dir = "/tmp/break-#{number}/agents"

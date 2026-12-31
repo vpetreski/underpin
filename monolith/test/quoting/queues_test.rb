@@ -13,4 +13,12 @@ class QueuesTest < ActiveSupport::TestCase
     assert_equal [["comparison"]], WORKERS.select { |queues| queues.include?(Quoting::CompareJob.queue_name) }
     assert_equal [Quoting::CompareJob], Access::Job.descendants.select { |job| job.new.queue_name == "comparison" }
   end
+
+  test "every job that nobody calls has a time at which it runs" do
+    Rails.application.eager_load!
+    lines = ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/recurring.yml")).fetch("production")
+    tasks = lines.map { |key, line| SolidQueue::RecurringTask.from_configuration(key, **line.symbolize_keys) }
+    assert_empty tasks.reject(&:valid?).map(&:key)
+    assert_equal Access::Job.descendants.select { |job| job.instance_method(:perform).arity.zero? }.map(&:name).sort, tasks.filter_map(&:class_name).sort
+  end
 end

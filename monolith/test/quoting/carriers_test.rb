@@ -34,6 +34,42 @@ class CarriersTest < ActiveSupport::TestCase
     assert make_quotes(@agency, @application).key?("larkmoor")
   end
 
+  test "a job is tried again when its connection or its query is cut off, and when the database is not back yet" do
+    cut_off = ->(how) { Access::Record.lease_connection.exec_query("select #{how}(pg_backend_pid()), pg_sleep(1)") }
+    { "larkmoor" => -> { cut_off.("pg_terminate_backend") }, "velloway" => -> { cut_off.("pg_cancel_backend") },
+      "tarnsey" => -> { raise ActiveRecord::ConnectionNotEstablished } }.each do |carrier, trouble|
+      calls = 0
+      Quoting::Engines.carriers = Quoting::SimulatedCarriers::ALL.merge(carrier => lambda do |asked|
+        trouble.call if (calls += 1) == 1
+        Quoting::SimulatedCarriers::ALL.fetch(carrier).call(asked)
+      ensure
+        # As a worker does after each job.
+        ActiveRecord::Base.connection_handler.clear_active_connections!
+      end)
+      application = make_application(@agency)
+      Quoting::Quotes.request(@agency.actor, application.id, Quoting::Quotes.prepare(@agency.actor, application.id))
+      # First handed over, then done, as with real workers: the job has no transaction around it.
+      Access::Outbox.relay(@agency.id)
+      5.times { perform_enqueued_jobs }
+      assert quotes_of(@agency, application).key?(carrier), carrier
+      assert_operator calls, :>, 1
+    end
+  end
+
+  test "a request whose job was lost is asked again after a while, and not before" do
+    Quoting::Quotes.request(@agency.actor, @application.id, Quoting::Quotes.prepare(@agency.actor, @application.id))
+    Access::Outbox.relay(@agency.id)
+    clear_enqueued_jobs
+    Quoting::AskAgainJob.perform_now
+    assert_equal 0, Access::Outbox.relay(@agency.id), "a retry may still be on its way"
+
+    within(@agency) { Quoting::QuoteRequest.update_all(updated_at: 16.minutes.ago) }
+    2.times { Quoting::AskAgainJob.perform_now }
+    assert_equal 6, within(@agency) { Access::OutboxEvent.where(published_at: nil).count }
+    run_outbox(@agency)
+    assert_equal ["quoted"], statuses.values.uniq
+  end
+
   test "answers that come late, in the wrong order and at the same time make one quote with the newest price" do
     Quoting::Quotes.request(@agency.actor, @application.id, Quoting::Quotes.prepare(@agency.actor, @application.id))
     id = within(@agency) { Quoting::QuoteRequest.find_by!(carrier: "larkmoor").id }

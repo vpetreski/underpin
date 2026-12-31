@@ -124,6 +124,20 @@ class BindTest < ActiveSupport::TestCase
     assert_equal [true, 0], within(@agency) { Access::Audit.verify }.then { |report| [report.intact, report.unsealed] }
   end
 
+  test "a policy whose job was lost is issued after a while, once" do
+    policy = bind(@agency, @quote)
+    Access::Outbox.relay(@agency.id)
+    clear_enqueued_jobs
+    Policies::IssueAgainJob.perform_now
+    assert_equal 0, Access::Outbox.relay(@agency.id), "a retry may still be on its way"
+
+    within(@agency) { Policies::PolicyRow.update_all(updated_at: 16.minutes.ago) }
+    2.times { Policies::IssueAgainJob.perform_now }
+    assert_equal 1, within(@agency) { Access::OutboxEvent.where(published_at: nil).count }
+    run_outbox(@agency)
+    assert_equal ["issued", 1], [Policies::Register.find(@agency.actor, policy.id).status, audit(@agency, "policy.issued").size]
+  end
+
   private
 
   def change_quote(changes) = within(@agency) { Quoting::QuoteRow.where(id: @quote.id).update_all(changes) }
