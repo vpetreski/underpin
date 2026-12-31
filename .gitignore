@@ -1,0 +1,11 @@
+.DS_Store
+node_modules/
+/tmp/
+*.log
+.env
+.env.*
+.bundle/
+vendor/bundle/
+coverage/
+site/dist/
+.vercel

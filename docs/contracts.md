@@ -1,0 +1,76 @@
+# Contracts
+
+The parts of Underpin meet only here. A change to this page comes before the code that needs it.
+
+## Words
+
+- **Applicant**: a plain Ruby hash with the raw fields below. Money is whole dollars, dates are `Date`.
+- **Facts**: the applicant after derivation: ages and years are whole numbers, nothing else is computed later.
+- **Outcome**: `accept`, `refer`, `decline`, `not_offered`, `needs_answer`. `needs_answer` names one field.
+- **Answer**: `{ outcome:, field: nil or symbol, reason: symbol }`. Two answers are **equal** when `outcome` and `field` are equal. A different `reason` is reported and does not block.
+- **Rulebook**: the rules of all carriers at one version, as canonical JSON. Its id is the SHA-256 of those bytes.
+
+## Fields
+
+| Field | Type | May be missing |
+|---|---|---|
+| `carrier` | one of the six carriers | no |
+| `line` | `bop`, `gl`, `wc`, `auto` | no |
+| `state` | ten states | no |
+| `class_code` | a valid pair of NAICS edition and code, or `unknown` | no |
+| `kind` | `new_business`, `renewal` | no |
+| `quoted_on`, `effective_on` | date | no |
+| `revenue`, `payroll` | integer, 0 to 1,000,000,000 | yes |
+| `employees`, `power_units` | integer, 0 to 100,000 | yes |
+| `founded_on`, `owned_since` | date | yes |
+| `owner_trade_years` | integer, 0 to 80 | yes |
+| `loss_count_3y`, `loss_total_3y` | integer | yes |
+| `building_cover`, `sprinklered`, `has_prior_wc` | boolean | yes |
+| `year_built`, `systems_updated_on` | integer year, date | yes |
+| `coast_feet` | integer, 0 to 50,000,000 | yes |
+| `online_pct`, `liquor_pct` | integer, 0 to 100 | yes |
+
+Derived, by `Appetite::Facts.derive`: `years_in_business`, `years_owned`, `building_age`, `systems_age`, and the dates as day numbers.
+Always true, declared as the validity constraint: `years_owned <= years_in_business`; `quoted_on <= effective_on`; `systems_age <= building_age`.
+
+## The two implementations of appetite
+
+```ruby
+Appetite::Legacy.decide(facts)            # => Answer. The method inside the monolith. It is traced and never changed for the proof.
+Appetite::Evaluator.new(rulebook).decide(facts)  # => Answer. The extracted service.
+```
+
+Neither reads the clock, the database, the environment or a global while it decides.
+
+## Prover (`prover/`, gem `underpin-prover`, standard library only)
+
+```ruby
+schema  = Underpin::Schema.define { enum :state, %i[CA FL]; integer :revenue, 0..1_000_000_000, missing: true; boolean :sprinklered, missing: true; valid { |f| ... } }
+tree    = Underpin::Trace.run(schema, budget: 200_000) { |facts| Appetite::Legacy.decide(facts) }
+diagram = Underpin::Diagram.from(tree)
+result  = Underpin::Compare.call(old_diagram, new_diagram)   # result.equal?, result.witness, result.regions
+Underpin::Bound.upper(mismatches:, requests:, alpha: 0.05)   # valid while it is watched after every request
+```
+
+`Underpin::NotProvable` is an `Exception`, not a `StandardError`. It names the field, the operation and the line.
+
+## The certificate
+
+`reports/certificate.json`: `{ equal, checked_at, prover, schema, legacy_source, evaluator_source, rulebook, regions, leaves_replayed }`. All but `equal`, `checked_at`, `regions` and `leaves_replayed` are SHA-256
+values of the bytes they name. The switch recomputes them. One different hash means no proof.
+
+## Appetite service over HTTP
+
+- `POST /v1/decisions` with `{ rulebook, facts }` answers `{ rulebook, outcome, field, reason, evaluator_source }`. An unknown rulebook id is `409`, never a guess.
+- `GET /healthz`, `GET /readyz`.
+- The same image answers a Lambda event with the same body.
+
+## Switch
+
+States per tenant and carrier: `legacy`, `shadow`, `canary`, `service`. One step at a time, forward only with a valid certificate and, from `shadow` on, a bound that holds. One step back is always allowed.
+What is stored with an application is the answer and the rulebook id, not the route. After a step back, applications without a quote are decided again by the legacy code. Issued quotes keep their answer. A changed
+`effective_on` always means a new decision.
+
+## Results
+
+`reports/results.json`: one key per check, each `{ "pass": true, "command": "...", "at": "..." }`. `drill` also has `requests` and `failed`.
