@@ -1,0 +1,317 @@
+#!/usr/bin/env bash
+# The whole system on one machine. Needs Docker, nothing else.
+#
+#   ./underpin up                          PostgreSQL, the monolith (web and jobs), the appetite service, two agencies with people
+#                                          and applications. Prints where it is and how to sign in. Again: brings it up to date
+#   ./underpin test [SUITE...]             every fast suite, beside each other
+#   ./underpin prove [certificates]        makes the certificates anew; checks the model of the switch, unless only the first is wanted
+#   ./underpin shadow                      both sides answer, on real requests, until the bound holds
+#   ./underpin switch [AGENCY] [CARRIER]   one step forward, if the lever lets you. "status" instead of an agency: only look
+#   ./underpin back   [AGENCY] [CARRIER]   one step back, always possible
+#   ./underpin break                       changes one dollar in one rule and shows what the lever says
+#   ./underpin drill                       the whole move under load, with faults and a step back, in an empty database
+#   ./underpin infra                       Terraform and the chart on a cluster in Docker. This one also needs Ruby, Terraform, Helm, kind and kubectl
+#   ./underpin down                        removes everything this script made
+#
+#   WEB_PORT=7601 APPETITE_PORT=7610 ./underpin up    other ports than 7501 and 7510; remembered until down
+#   UNDERPIN_NAME=underpin-two ./underpin up          from a second folder: another system beside the first; remembered too
+#   RATE=10 ./underpin drill                          fewer new businesses a second than 20
+#
+# What a command measured is written to reports/results.json, see reports/README.md.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+export COPYFILE_DISABLE=1 # macOS puts files of its own into a tar otherwise
+readonly RUBY=ruby:4.1-trixie
+# .underpin/ holds passwords, the name, the ports and the logs. It is not in Git.
+
+say() { printf '%s\n' "$@"; }
+stop() { printf 'underpin: %s\n' "$*" >&2; exit 1; }
+
+compose() { docker compose --project-name "$UNDERPIN_NAME" --file system/compose.yaml --env-file .underpin/settings --progress quiet "$@"; }
+in_tools() { docker exec -i -w /app/monolith -e RATE "$TOOLS" "$@"; }
+
+# Runs something with parts of this repository in a container of its own: ruby_with NAME "PATHS" COMMAND...
+# The files are copied in. The container stays, so that results can be copied out; `drop` removes it.
+ruby_with() {
+  local name=$UNDERPIN_NAME-$1 files=$2; shift 2
+  drop "$name"
+  # shellcheck disable=SC2086
+  tar -cf - $files | docker run -i --name "$name" "$RUBY" sh -c 'mkdir /repo && cd /repo && tar xf - && exec "$@"' run "$@"
+}
+drop() { docker rm --force --volumes "$@" >/dev/null 2>&1 || true; }
+
+# Puts new keys into reports/results.json: record "COMMAND" < keys.json
+record() {
+  { cat reports/results.json 2>/dev/null || true; printf '\n---\n'; cat; } |
+    docker run -i --rm --name "$UNDERPIN_NAME-record" "$RUBY" ruby -e "$(cat system/record.rb)" -- "$1" >.underpin/results.json
+  mv .underpin/results.json reports/results.json
+}
+
+needs_docker() {
+  command -v docker >/dev/null || stop "Docker is not installed. https://docs.docker.com/get-started/get-docker/"
+  docker info >/dev/null 2>&1 || stop "Docker does not answer. Start it and try again."
+  docker compose version >/dev/null 2>&1 || stop "Docker is here, but not its Compose plugin. https://docs.docker.com/compose/install/"
+}
+
+needs_system() {
+  [[ -f .underpin/settings && $(docker inspect -f '{{.State.Running}}' "$TOOLS" 2>/dev/null) == true ]] || stop "The system is not running. Start it with ./underpin up"
+}
+
+# Name and ports: given now, or chosen earlier, or the usual ones.
+choices() {
+  local name=${UNDERPIN_NAME:-} web=${WEB_PORT:-} appetite=${APPETITE_PORT:-}
+  mkdir -p .underpin/logs && chmod 700 .underpin
+  # shellcheck disable=SC1091
+  [[ ! -f .underpin/choices ]] || . .underpin/choices
+  [[ -z $name || ! -f .underpin/secrets || $name == "$UNDERPIN_NAME" ]] || stop "This folder already belongs to $UNDERPIN_NAME. Remove that with ./underpin down, or use a second clone."
+  export UNDERPIN_NAME=${name:-${UNDERPIN_NAME:-underpin}}
+  [[ $UNDERPIN_NAME =~ ^underpin(-[a-z0-9]+)*$ ]] || stop "UNDERPIN_NAME has to begin with underpin, in small letters: $UNDERPIN_NAME"
+  WEB_PORT=${web:-${WEB_PORT:-7501}} APPETITE_PORT=${appetite:-${APPETITE_PORT:-7510}}
+  TOOLS=$UNDERPIN_NAME-tools-1
+}
+
+# Keeps the choices and makes the passwords, once.
+settings() {
+  if [[ ! -f .underpin/secrets ]]; then
+    ! docker volume inspect "$UNDERPIN_NAME-database" >/dev/null 2>&1 ||
+      stop "There is a database $UNDERPIN_NAME-database that was not made from this folder. Remove it with ./underpin down, or choose another name: UNDERPIN_NAME=underpin-two ./underpin up"
+    (umask 077; docker run --rm "$RUBY" ruby -ropenssl -rsecurerandom -e '
+      %w[POSTGRES_PASSWORD OWNER_PASSWORD APP_PASSWORD SECRET_KEY_BASE].each { |name| puts "#{name}=#{SecureRandom.hex(32)}" }
+      puts "TOKEN_SIGNING_KEY=\"#{OpenSSL::PKey::EC.generate("prime256v1").to_pem.gsub("\n", "\\n")}\""' >.underpin/secrets.new)
+    mv .underpin/secrets.new .underpin/secrets
+  fi
+  printf 'UNDERPIN_NAME=%s\nWEB_PORT=%s\nAPPETITE_PORT=%s\n' "$UNDERPIN_NAME" "$WEB_PORT" "$APPETITE_PORT" >.underpin/choices
+  (umask 077; cat .underpin/secrets .underpin/choices >.underpin/settings)
+}
+
+# Starts services and waits until they are ready.
+start() {
+  compose up --detach --wait "$@" >.underpin/logs/up.log 2>&1 && return
+  if grep -qiE 'port is already allocated|address already in use|ports are not available' .underpin/logs/up.log; then
+    stop "Another program has the port $(grep -oE '(127\.0\.0\.1|0\.0\.0\.0):[0-9]+' .underpin/logs/up.log | head -1). Choose others: WEB_PORT=7601 APPETITE_PORT=7610 ./underpin up"
+  fi
+  tail -20 .underpin/logs/up.log >&2
+  stop "did not start: $*. What it said: .underpin/logs/up.log and docker logs $UNDERPIN_NAME-web-1"
+}
+
+# shellcheck disable=SC2016
+as_owner() { in_tools sh -c 'DATABASE_USER=underpin_owner DATABASE_PASSWORD=$OWNER_PASSWORD exec "$@"' owner "$@"; }
+copy_tools() {
+  docker exec "$TOOLS" rm -rf /tmp/system /tmp/out
+  tar -cf - system | docker exec -i "$TOOLS" tar -xf - -C /tmp 2>/dev/null
+  docker exec -i "$TOOLS" sh -c 'cat >/tmp/people.jsonl' <.underpin/people
+}
+
+up() {
+  settings
+  say "Building the two images. The first time takes some minutes."
+  compose build >.underpin/logs/build.log 2>&1 || { tail -30 .underpin/logs/build.log >&2; stop "The build failed. All of it: .underpin/logs/build.log"; }
+  start db appetite tools
+  roles
+  as_owner bin/rails db:migrate >.underpin/logs/migrate.log 2>&1 || { tail -30 .underpin/logs/migrate.log >&2; stop "The migration failed."; }
+  start web jobs
+  people
+  say "" "The system is up." "  the monolith          http://localhost:$WEB_PORT" "  the appetite service  http://localhost:$APPETITE_PORT/readyz" "" "Sign in with agency, address and password"
+  sed -nE '/"visitor"/d;s/.*"agency":"([^"]+)","email":"([^"]+)","password":"([^"]+)".*/  \1   \2   \3/p' .underpin/people
+  say "" "Next: ./underpin shadow"
+}
+
+# The two roles and the two databases, once.
+roles() {
+  [[ $(compose exec -T db psql -qtAU postgres -c "select count(*) from pg_database where datname = 'underpin_queue'") == 0 ]] || return 0
+  # shellcheck disable=SC2016
+  compose exec -T db sh -c 'psql -q -U postgres -v ON_ERROR_STOP=1 -v owner_password="$1" -v app_password="$2"' roles \
+    "$(sed -n 's/^OWNER_PASSWORD=//p' .underpin/secrets)" "$(sed -n 's/^APP_PASSWORD=//p' .underpin/secrets)" <monolith/db/roles.sql
+}
+
+# Two agencies with people, whose passwords the seeds say once; then some applications.
+people() {
+  (umask 077; touch .underpin/people
+    as_owner bin/rails runner - <system/seed.rb >.underpin/logs/seed.log
+    grep '^{' .underpin/logs/seed.log >>.underpin/people || true)
+  : >.underpin/logs/seed.log
+  [[ $(wc -l <.underpin/people) -ge 9 ]] || stop "The passwords of the people are not known here. ./underpin down and up make new ones."
+  copy_tools
+  [[ $(compose exec -T db psql -qtAU postgres -d underpin -c 'select count(*) from applications') != 0 ]] || in_tools bundle exec ruby /tmp/system/first.rb
+}
+
+down() {
+  touch .underpin/settings
+  # A busy Docker sometimes gives up on stopping a container. The second time it is gone.
+  compose --profile faults down --volumes --remove-orphans --timeout 5 ||
+    { sleep 5; compose --profile faults down --volumes --remove-orphans --timeout 5; } ||
+    stop "Docker could not remove everything. Try ./underpin down again."
+  # What an interrupted command may have left: containers of this name only.
+  local left images
+  left=$(docker ps -aq --filter "name=^/$UNDERPIN_NAME-(prove|proof|prover|spec|lambda|rules|record)$")
+  # shellcheck disable=SC2086
+  [[ -z $left ]] || drop $left
+  images=$(docker images --format '{{.Repository}}' | grep -E "^$UNDERPIN_NAME-(system|test)-" || true)
+  # shellcheck disable=SC2086
+  [[ -z $images ]] || docker image rm --force $images >/dev/null
+  rm -f .underpin/settings .underpin/secrets .underpin/secrets.new .underpin/choices .underpin/people .underpin/drill.in .underpin/results.json
+  say "Removed: containers, network, database, images and passwords of $UNDERPIN_NAME." \
+    "Kept: reports/, the logs in .underpin/, the images of Ruby, PostgreSQL and Java from the registry, Docker's build cache."
+}
+
+# --- suites -----------------------------------------------------------------------------------------------------------
+
+suite_monolith() { PREFIX=$UNDERPIN_NAME-test-monolith monolith/script/test; }
+suite_appetite() { IMAGE=$UNDERPIN_NAME-test-appetite appetite/test/run.sh; }
+suite_prover() { ruby_with prover prover sh -c 'cd prover && rake'; }
+suite_proof() { ruby_with proof "proof prover/lib monolith/packs/appetite appetite reports" ruby proof/test/certify_test.rb; }
+suite_system() { ruby_with rules "system monolith/packs/appetite appetite" ruby system/test/system_test.rb; }
+suite_lambda() {
+  docker build --quiet --tag "$UNDERPIN_NAME-test-lambda-base" appetite
+  docker build --quiet --tag "$UNDERPIN_NAME-test-lambda" --build-arg "APPETITE=$UNDERPIN_NAME-test-lambda-base" - <appetite/test/emulator.Dockerfile
+  docker run -i --rm --name "$UNDERPIN_NAME-lambda" --network none --read-only --tmpfs /tmp --entrypoint ruby "$UNDERPIN_NAME-test-lambda" - <system/lambda.rb
+}
+
+suite_agents() { agents/script/test; }
+
+run_suite() { # NAME: runs it, keeps what it said, tells how it ended
+  local log=.underpin/logs/test-$1.log started=$SECONDS code=0 word=true
+  "suite_$1" >"$log" 2>&1 || code=$?
+  if [[ $code == 0 ]]; then say "ok      $1, $((SECONDS - started)) s"; else word=false; tail -40 "$log"; say "FAILED  $1, $((SECONDS - started)) s. All of it: $log"; fi
+  printf '"%s":{"pass":%s,"seconds":%s}' "$1" "$word" "$((SECONDS - started))" >"$log.json"
+  return "$code"
+}
+ended_well() { grep -q '"pass":true' ".underpin/logs/test-$1.log.json"; }
+yes_no() { if "$@"; then echo true; else echo false; fi; }
+
+tests() {
+  local all="monolith appetite prover proof system lambda" suites
+  [[ ! -x agents/script/test ]] || all="$all agents"
+  local pids=() failed=0 name pid mutations
+  suites=${*:-$all}
+  for name in $suites; do [[ " $all " == *" $name "* ]] || stop "There is no suite $name. There are: $all"; done
+  for name in $suites; do run_suite "$name" & pids+=($!); done
+  for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+  drop "$UNDERPIN_NAME-prover" "$UNDERPIN_NAME-proof" "$UNDERPIN_NAME-rules"
+  [[ $# == 0 ]] || return "$failed" # some suites are not all of them, so nothing is written down
+  mutations=$(sed -nE 's/^([0-9]+) harmful mutations, all caught.*/\1/p' .underpin/logs/test-prover.log)
+  caught() { ended_well prover && ended_well proof && [[ -n $mutations ]]; }
+  {
+    printf '{"tests":{"pass":%s,"suites":{' "$(yes_no [ "$failed" = 0 ])"
+    for name in $suites; do cat ".underpin/logs/test-$name.log.json"; done | sed 's/}"/},"/g'
+    printf '}},"lambda_emulator":{"pass":%s},' "$(yes_no ended_well lambda)"
+    printf '"planted_rules_caught":{"pass":%s,"harmful_mutations":%s}}' "$(yes_no caught)" "${mutations:-0}"
+  } | record "./underpin test"
+  return "$failed"
+}
+
+prove() {
+  local failed=0
+  say "The certificates: the legacy method and the service, over every applicant of the declared domain."
+  ruby_with prove "proof prover/lib monolith/packs/appetite appetite reports system test" ruby system/prove.rb || failed=1
+  docker cp "$UNDERPIN_NAME-prove:/tmp/results.json" - 2>/dev/null | tar -xOf - | record "./underpin prove"
+  docker cp "$UNDERPIN_NAME-prove:/repo/reports/certificate.json" reports/certificate.json >/dev/null 2>&1
+  docker cp "$UNDERPIN_NAME-prove:/repo/reports/certificates/." reports/certificates >/dev/null 2>&1
+  drop "$UNDERPIN_NAME-prove"
+  [[ ${1:-} != certificates ]] || return "$failed"
+  say "" "The model of the switch: every order in which its steps can happen."
+  CONTAINER_NAME=$UNDERPIN_NAME-spec spec/check.sh --container || failed=1
+  # shellcheck disable=SC2016
+  tar -cf - reports/spec system/models.rb | docker run -i --rm --name "$UNDERPIN_NAME-models" "$RUBY" sh -c 'cd /tmp && tar xf - && ruby system/models.rb' | record "./underpin prove"
+  return "$failed"
+}
+
+# --- the switch -------------------------------------------------------------------------------------------------------
+
+move() { needs_system; copy_tools; in_tools bundle exec ruby /tmp/system/move.rb "$@"; }
+
+# Runs one of the programs in system/ inside the running system and keeps what it measured.
+measure() { # COMMAND PROGRAM
+  local code=0
+  in_tools bundle exec ruby "/tmp/system/$2" || code=$?
+  ! docker exec "$TOOLS" test -f /tmp/out/results.json || docker exec "$TOOLS" cat /tmp/out/results.json | record "./underpin $1"
+  return "$code"
+}
+
+shadow() { needs_system; copy_tools; measure shadow shadow.rb; }
+
+break_it() {
+  local code=0
+  needs_system; copy_tools
+  compose --profile faults build dollar >.underpin/logs/build.log 2>&1 || stop "The build failed: .underpin/logs/build.log"
+  start dollar
+  measure break break.rb || code=$?
+  compose --profile faults rm --stop --force dollar >/dev/null 2>&1
+  return "$code"
+}
+
+# What the drill cannot do from inside a container. A replacement is ready before the old one leaves, as in a deployment.
+infra() {
+  local tool code=0
+  [[ -x infra/run ]] || stop "There is no folder infra/ here."
+  for tool in ruby terraform helm kind kubectl; do command -v "$tool" >/dev/null || stop "$tool is missing. It is needed for ./underpin infra only."; done
+  infra/run fast >.underpin/logs/infra-fast.json || code=1
+  infra/run kind >.underpin/logs/infra-kind.json || code=1
+  ruby system/infra.rb .underpin/logs/infra-fast.json .underpin/logs/infra-kind.json | record "./underpin infra"
+  return "$code"
+}
+
+host() {
+  case "$1 $2" in
+    "kill appetite") compose kill appetite ;;
+    "start appetite") compose up --detach --wait appetite ;;
+    replace\ *) compose up --detach --wait "$2" && compose stop --timeout 20 appetite ;;
+    restore\ *) compose up --detach --wait appetite && compose rm --stop --force "$2" ;;
+    *) return 1 ;;
+  esac >>.underpin/logs/drill-host.log 2>&1 </dev/null
+}
+
+machine() {
+  local chip; chip=$(sysctl -n machdep.cpu.brand_string 2>/dev/null || sed -n 's/^model name[^:]*: //p' /proc/cpuinfo 2>/dev/null | head -1)
+  printf '%s, Docker with %s processors and %s GB' "${chip:-$(uname -m)}" "$(docker info -f '{{.NCPU}}')" "$(($(docker info -f '{{.MemTotal}}') / 1000000000))"
+}
+
+# Has no route moved, and has nothing been compared?
+unused() { [[ $(compose exec -T db psql -qtAU postgres -d underpin -c "select (select count(*) from switches) + (select count(*) from shadow_tallies)" 2>/dev/null) == 0 ]]; }
+
+drill() {
+  local line code=0
+  settings
+  if [[ -n $(docker volume ls -q --filter "name=^$UNDERPIN_NAME-database$") ]] && ! unused; then
+    say "This database has already seen a move. The drill needs an empty one, so it is made anew."
+    compose --profile faults down --volumes --timeout 5
+    rm -f .underpin/people
+  fi
+  up >.underpin/logs/drill-up.log || { cat .underpin/logs/drill-up.log; stop "The system did not start."; }
+  compose --profile faults build slow other >.underpin/logs/build.log 2>&1 || stop "The build failed: .underpin/logs/build.log"
+  : >.underpin/logs/drill-host.log
+  rm -f .underpin/drill.in; mkfifo .underpin/drill.in
+  say "The drill, on $(machine)."
+  exec 3<>.underpin/drill.in # both ends, so that neither side waits for the other to begin
+  trap 'docker exec "$TOOLS" pkill -f drill.rb >/dev/null 2>&1; host restore slow; host restore other; rm -f .underpin/drill.in' EXIT
+  in_tools bundle exec ruby /tmp/system/drill.rb <&3 | while IFS= read -r line; do
+    if [[ $line != "@ "* ]]; then say "$line"; continue; fi
+    # shellcheck disable=SC2086
+    if host ${line#@ }; then echo "done" >&3; else echo "failed" >&3; fi
+  done || code=1
+  if docker exec "$TOOLS" test -f /tmp/out/drill.json; then
+    docker exec "$TOOLS" cat /tmp/out/results.json | sed "s|\"drill\":{|&\"machine\":\"$(machine)\",|" | record "./underpin drill"
+    docker exec "$TOOLS" cat /tmp/out/drill.json >reports/drill.json
+  fi
+  return "$code"
+}
+
+command=${1:-help}
+[[ $# == 0 ]] || shift
+case $command in
+  help | -h | --help) sed -n '2,/^set /p' "${BASH_SOURCE[0]}" | sed -e '/^set /d' -e 's/^# \{0,1\}//'; exit ;;
+  up | shadow | break | drill | infra | down) [[ $# == 0 ]] || stop "$command takes nothing more. See ./underpin help" ;;
+  prove) [[ $# == 0 || $* == certificates ]] || stop "prove takes only the word certificates. See ./underpin help" ;;
+  test | switch | back) ;;
+  *) stop "There is no command $command. See ./underpin help" ;;
+esac
+needs_docker
+choices
+case $command in
+  test) tests "$@" ;;
+  break) break_it ;;
+  switch) if [[ ${1:-} == status ]]; then move status; else move forward "$@"; fi ;;
+  back) move back "$@" ;;
+  *) "$command" "$@" ;;
+esac
