@@ -1,23 +1,30 @@
 # frozen_string_literal: true
 
 module Quoting
-  # The service asked beside the legacy code. No answer in time counts as a mismatch.
-  Compared = Data.define(:legacy, :service, :failure) do
+  # The service asked beside the legacy code. A different answer and no answer in time are two results, counted apart.
+  Compared = Data.define(:legacy, :service, :failure, :took_ms) do
     def self.ask(legacy, rulebook, evaluator_source, facts)
-      service, = Engines.service.decide(rulebook:, facts:, evaluator_source:)
-      new(legacy:, service:, failure: nil)
-    rescue AppetiteClient::Failed => e
-      new(legacy:, service: nil, failure: e.message)
+      asked_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      service, failure = begin
+        [Engines.service.decide(rulebook:, facts:, evaluator_source:).first, nil]
+      rescue AppetiteClient::Failed => e
+        [nil, e.message]
+      end
+      new(legacy:, service:, failure:, took_ms: ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - asked_at) * 1_000).round)
     end
 
     def failed? = service.nil?
-    def equal_answers? = !failed? && legacy.same_as?(service)
+
+    def result
+      return "failed" if failed?
+
+      legacy.same_as?(service) ? "equal" : "different"
+    end
 
     def record(decision_id, carrier, rulebook, evaluator_source)
-      result = failed? ? "failed" : (equal_answers? ? "equal" : "different")
-      Comparison.create!(decision_id:, rulebook:, result:, failure:, legacy: legacy.to_h, service: service&.to_h,
+      Comparison.create!(decision_id:, rulebook:, result:, failure:, took_ms:, legacy: legacy.to_h, service: service&.to_h,
                          reason_differs: !failed? && legacy.reason != service.reason)
-      ShadowTally.count!(carrier:, rulebook:, evaluator_source:, mismatch: !equal_answers?)
+      ShadowTally.count!(carrier:, rulebook:, evaluator_source:, result:)
     end
   end
 end

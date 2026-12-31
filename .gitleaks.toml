@@ -1,0 +1,15 @@
+# The rules that gitleaks comes with, and two values that only look like secrets.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "the name of a field in a secret, not a value"
+targetRules = ["hashicorp-tf-password"]
+regexTarget = "secret"
+regexes = ['''^"?password"?$''']
+
+[[allowlists]]
+description = "the invented key of the idempotency tests"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+regexes = ['''^key-12345678$''']

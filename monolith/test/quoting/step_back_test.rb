@@ -98,6 +98,31 @@ class StepBackTest < ActiveSupport::TestCase
     assert_equal ["within_appetite"], within(@agency) { Quoting::DecisionRow.where(application_id: application.id).pluck(:reason) }
   end
 
+  test "the lever moves at every try: the last one is decided while the lever waits, and nobody is turned away" do
+    application = make_application(@agency)
+    asked = 0
+    another = nil
+    waited = nil
+    Quoting::Engines.legacy = lambda do |_facts|
+      asked += 1
+      if asked <= Quoting::Decisions::TRIES
+        step_back
+      else
+        another = Thread.new do
+          Quoting::Switch.forward!(operator(@agency), :larkmoor, from: "legacy").state
+        ensure
+          ActiveRecord::Base.connection_handler.clear_active_connections!
+        end
+        waited = another.join(1).nil?
+      end
+      { outcome: :accept, field: nil, reason: :within_appetite }
+    end
+    assert_equal [:accept, :within_appetite], decide(application)
+    assert waited, "the switch moved while the last try was under way"
+    assert_equal "shadow", another.value
+    assert_equal Quoting::Decisions::TRIES + 1, asked
+  end
+
   private
 
   def decide(application) = Quoting::Decisions.ensure(@agency.id, application.id, carriers: ["larkmoor"]).fetch("larkmoor").answer.then { |answer| [answer.outcome, answer.reason] }

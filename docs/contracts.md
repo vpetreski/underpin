@@ -83,7 +83,12 @@ the service. The check and the step are one transaction. `spec/` holds the model
 - **What is stored** with an application is the answer and the rulebook id, not the route. An answer of the legacy code is stored with the id of v01.
 - **After a step back**, applications without a quote are decided again by the legacy code. An answer of the service that was still on its way is thrown away.* Issued quotes keep their answer.
 - **A changed `effective_on`** always means a new decision. A quote that was given for the old date is withdrawn.*
-- **The traffic bound** counts per carrier, rulebook and evaluator hash, over all tenants. A new evaluator starts at zero.* A timeout is a mismatch.
+- **What the traffic has to say** before a step forward from `shadow` on. Two questions with two counts, both per carrier, rulebook and evaluator hash, over all tenants. A new evaluator starts at zero.*
+  - *Are its answers right?* The bound above, over the requests that the service answered, is at most 0.1 %. A different answer counts for ever; nobody can set this count back, or the bound would be worth nothing. Else `bound_too_high`.
+  - *Does it answer?* It answered the last 1,000 requests in time. A timeout, an error or an answer from another evaluator or for another rulebook sets this count to 0. Else `too_silent`. When the service is silent the legacy code
+    answers, so a silence changes nobody's answer and is no reason to lock the switch for good.
+  - The limit: a request without an answer is missing from the bound, and such requests may not be like the others.
+- **A decision is never turned away because of the switch.** If the switch moved during each of three tries, the legacy code decides while the switch is held.
 - **In the canary** the legacy answer wins a disagreement. In `service` the legacy code stands in when the service does not answer.
 
 ## Results

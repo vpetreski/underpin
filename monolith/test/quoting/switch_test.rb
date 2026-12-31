@@ -68,10 +68,36 @@ class SwitchTest < ActiveSupport::TestCase
     assert_refused(:bound_too_high) { forward("canary") }
   end
 
+  test "an outage locks the lever until a thousand answers in a row, and not for good" do
+    add_evidence(@agency, :larkmoor)
+    forward("legacy")
+    377.times { count("failed") }
+    assert_refused(:too_silent) { forward("shadow") }
+    set_evidence(answered_in_a_row: 998)
+    count("equal")
+    assert_equal [999, false], status.then { |route| [route.answered_in_a_row, route.answers_in_time] }
+    assert_match "last 999 requests", assert_refused(:too_silent) { forward("shadow") }.message
+    count("equal")
+    assert_equal [1_000, true, 0], status.then { |route| [route.answered_in_a_row, route.answers_in_time, route.mismatches] }
+    assert_equal "canary", forward("shadow").state
+    count("failed")
+    assert_refused(:too_silent) { forward("canary") }
+  end
+
+  test "a different answer counts for ever, however many answers in a row follow and whatever is silent" do
+    add_evidence(@agency, :larkmoor, requests: 3_500)
+    forward("legacy")
+    count("different")
+    count("failed")
+    set_evidence(answered_in_a_row: 3_501)
+    assert_equal [1, false, true], status.then { |route| [route.mismatches, route.bound_holds, route.answers_in_time] }
+    assert_refused(:bound_too_high) { forward("shadow") }
+  end
+
   test "evidence for another rulebook or another carrier does not count" do
     forward("legacy")
     add_evidence(@agency, :fennimoor)
-    within(@agency) { Quoting::ShadowTally.create!(carrier: "larkmoor", rulebook: "0" * 64, evaluator_source: "e" * 64, requests: 100_000, mismatches: 0) }
+    within(@agency) { Quoting::ShadowTally.create!(carrier: "larkmoor", rulebook: "0" * 64, evaluator_source: "e" * 64, requests: 100_000, answered_in_a_row: 100_000) }
     assert_refused(:bound_too_high) { forward("shadow") }
   end
 
@@ -88,7 +114,7 @@ class SwitchTest < ActiveSupport::TestCase
     switch_to(@agency, :larkmoor, :canary)
     FileUtils.rm(File.join(proof_root, "certificate.json"))
     service.mode = :hangs
-    set_evidence(requests: 10, mismatches: 10)
+    set_evidence(requests: 10, mismatches: 10, answered_in_a_row: 0)
     assert_equal "shadow", back("canary").state
   end
 
@@ -117,6 +143,8 @@ class SwitchTest < ActiveSupport::TestCase
 
   def forward(from) = Quoting::Switch.forward!(@operator, :larkmoor, from:)
   def back(from) = Quoting::Switch.back!(@operator, :larkmoor, from:)
-  def state = Quoting::Switch.status(@agency.id, :larkmoor).state
+  def status = Quoting::Switch.status(@agency.id, :larkmoor)
+  def state = status.state
+  def count(result) = within(@agency) { Quoting::ShadowTally.count!(carrier: "larkmoor", rulebook:, evaluator_source: "e" * 64, result:) }
   def set_evidence(counts) = within(@agency) { Quoting::ShadowTally.where(carrier: "larkmoor", rulebook:).update_all(counts) }
 end

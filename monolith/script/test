@@ -7,11 +7,12 @@
 set -eu
 cd "$(dirname "$0")/../.."
 
-image=underpin-monolith-test
-# Two runs beside each other do not meet.
-net=underpin-monolith-$$
-db=underpin-monolith-db-$$
-run=underpin-monolith-run-$$
+# Two runs beside each other do not meet. Two checkouts do not either, if each has its own PREFIX.
+prefix=${PREFIX:-underpin-monolith}
+image=$prefix-test
+net=$prefix-$$
+db=$prefix-db-$$
+run=$prefix-run-$$
 
 clean() {
   docker rm -f "$run" >/dev/null 2>&1 || true

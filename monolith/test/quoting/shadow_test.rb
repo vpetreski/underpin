@@ -14,20 +14,52 @@ class ShadowTest < ActiveSupport::TestCase
     decide
     assert_equal [@before, 0], [service.calls, tally[:requests]]
     compare
-    assert_equal [@before + 1, { requests: 1, mismatches: 0 }], [service.calls, tally]
+    assert_equal [@before + 1, { requests: 1, mismatches: 0, answered_in_a_row: 1 }], [service.calls, tally]
     compare
     assert_equal 1, tally[:requests]
   end
 
-  test "a dead or a hanging service neither slows nor changes the answer, and counts against the service" do
-    %i[hangs breaks babbles].each_with_index do |mode, index|
+  test "a dead or a hanging service neither slows nor changes the answer; each time the count of answers in a row starts again" do
+    %i[hangs breaks babbles].each do |mode|
+      service.mode = :well
+      decide
+      compare
+      assert_equal 1, tally[:answered_in_a_row]
       service.mode = mode
       took = seconds { assert_equal :accept, decide.outcome }
       assert_operator took, :<, 0.4
       compare
-      assert_equal({ requests: index + 1, mismatches: index + 1 }, tally)
+      assert_equal 0, tally[:answered_in_a_row]
     end
-    assert_equal ["Net::ReadTimeout", "answered 500", "not JSON"], comparisons.map(&:failure)
+    assert_equal({ requests: 3, mismatches: 0, answered_in_a_row: 0 }, tally)
+    silent = comparisons.reject { |row| row.failure.nil? }
+    assert_equal ["Net::ReadTimeout", "answered 500", "not JSON"], silent.map(&:failure)
+    assert_operator silent.first.took_ms, :>=, 450, "it waited half a second and says so"
+  end
+
+  test "a different answer is an answer" do
+    service.rules = StandIns::DECLINE
+    decide
+    compare
+    assert_equal({ requests: 1, mismatches: 1, answered_in_a_row: 1 }, tally)
+  end
+
+  test "counts that arrive together are all counted" do
+    key = { carrier: "larkmoor", rulebook:, evaluator_source: "e" * 64 }
+    count = lambda do |results|
+      results.map do |result|
+        Thread.new do
+          10.times { within(@agency) { Quoting::ShadowTally.count!(**key, result:) } }
+        ensure
+          ActiveRecord::Base.connection_handler.clear_active_connections!
+        end
+      end.each(&:join)
+    end
+    count.(%w[equal different failed equal])
+    assert_equal [30, 10], tally.values_at(:requests, :mismatches)
+    within(@agency) { Quoting::ShadowTally.count!(**key, result: "failed") }
+    count.(%w[equal equal equal])
+    assert_equal({ requests: 60, mismatches: 10, answered_in_a_row: 30 }, tally)
   end
 
   test "another outcome is a mismatch, another reason is only a note" do
@@ -38,7 +70,7 @@ class ShadowTest < ActiveSupport::TestCase
     decide
     compare
     assert_equal [["different", true], ["equal", true]], comparisons.map { |row| [row.result, row.reason_differs] }
-    assert_equal({ requests: 2, mismatches: 1 }, tally)
+    assert_equal({ requests: 2, mismatches: 1, answered_in_a_row: 2 }, tally)
   end
 
   test "another question is another answer" do
@@ -46,7 +78,7 @@ class ShadowTest < ActiveSupport::TestCase
     service.rules = ->(_facts) { { outcome: :needs_answer, field: :payroll, reason: :answer_missing } }
     decide
     compare
-    assert_equal({ requests: 1, mismatches: 1 }, tally)
+    assert_equal({ requests: 1, mismatches: 1, answered_in_a_row: 1 }, tally)
   end
 
   test "an answer of another evaluator or another rulebook is no answer" do
