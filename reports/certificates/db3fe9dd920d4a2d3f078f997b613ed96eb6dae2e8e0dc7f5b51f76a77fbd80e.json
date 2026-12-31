@@ -1,0 +1,234 @@
+{
+  "equal": false,
+  "checked_at": "2026-12-31T17:02:11Z",
+  "prover": "edb6e47d3d98ed792099d97ef9bdd1cd5e9f8caf1e931827a501ec719a891402",
+  "schema": "e03f786b3dd00fea04dc8b9ed2b68652636d1a69e7da1d4bfdece5a311f124e4",
+  "legacy_source": "bd4a714502a6541a86c2a8d5982a3b6393e709cea2e80cbd3bf7948df427a85d",
+  "evaluator_source": "c5cf942977b5ea13bc6cffb172026d8c91936040a7afbdc9d60b4100416aa080",
+  "rulebook": "db3fe9dd920d4a2d3f078f997b613ed96eb6dae2e8e0dc7f5b51f76a77fbd80e",
+  "before": "f160c2f6d47c81f7686c1c8141a5928d79618a18527f64c332fa45b5b3f613e0",
+  "summary": [
+    {
+      "from": "decline",
+      "to": "accept",
+      "carriers": [
+        "tarnsey"
+      ],
+      "regions": 1,
+      "example": {
+        "carrier": "tarnsey",
+        "line": "wc",
+        "state": "TX",
+        "class_code": "2022-236118",
+        "kind": "new_business",
+        "quoted_on": 2451545,
+        "effective_on": 2451545,
+        "revenue": 0,
+        "payroll": 0,
+        "employees": 0,
+        "power_units": 0,
+        "years_in_business": 0,
+        "years_owned": 0,
+        "owner_trade_years": 0,
+        "loss_count_3y": 0,
+        "loss_total_3y": 0,
+        "building_cover": false,
+        "building_age": 0,
+        "systems_age": 0,
+        "sprinklered": false,
+        "coast_feet": 0,
+        "online_pct": 0,
+        "liquor_pct": 0,
+        "has_prior_wc": false
+      }
+    },
+    {
+      "from": "needs_answer has_prior_wc",
+      "to": "accept",
+      "carriers": [
+        "tarnsey"
+      ],
+      "regions": 1,
+      "example": {
+        "carrier": "tarnsey",
+        "line": "wc",
+        "state": "TX",
+        "class_code": "2022-236118",
+        "kind": "new_business",
+        "quoted_on": 2451545,
+        "effective_on": 2451545,
+        "revenue": 0,
+        "payroll": 0,
+        "employees": 0,
+        "power_units": 0,
+        "years_in_business": 0,
+        "years_owned": 0,
+        "owner_trade_years": 0,
+        "loss_count_3y": 0,
+        "loss_total_3y": 0,
+        "building_cover": false,
+        "building_age": 0,
+        "systems_age": 0,
+        "sprinklered": false,
+        "coast_feet": 0,
+        "online_pct": 0,
+        "liquor_pct": 0
+      }
+    },
+    {
+      "from": "decline",
+      "to": "refer",
+      "carriers": [
+        "tarnsey"
+      ],
+      "regions": 2,
+      "example": {
+        "carrier": "tarnsey",
+        "line": "wc",
+        "state": "TX",
+        "class_code": "2022-236118",
+        "kind": "new_business",
+        "quoted_on": 2451545,
+        "effective_on": 2451545,
+        "revenue": 0,
+        "payroll": 1500001,
+        "employees": 0,
+        "power_units": 0,
+        "years_in_business": 0,
+        "years_owned": 0,
+        "owner_trade_years": 0,
+        "loss_count_3y": 0,
+        "loss_total_3y": 0,
+        "building_cover": false,
+        "building_age": 0,
+        "systems_age": 0,
+        "sprinklered": false,
+        "coast_feet": 0,
+        "online_pct": 0,
+        "liquor_pct": 0,
+        "has_prior_wc": false
+      }
+    },
+    {
+      "from": "needs_answer has_prior_wc",
+      "to": "refer",
+      "carriers": [
+        "tarnsey"
+      ],
+      "regions": 2,
+      "example": {
+        "carrier": "tarnsey",
+        "line": "wc",
+        "state": "TX",
+        "class_code": "2022-236118",
+        "kind": "new_business",
+        "quoted_on": 2451545,
+        "effective_on": 2451545,
+        "revenue": 0,
+        "payroll": 1500001,
+        "employees": 0,
+        "power_units": 0,
+        "years_in_business": 0,
+        "years_owned": 0,
+        "owner_trade_years": 0,
+        "loss_count_3y": 0,
+        "loss_total_3y": 0,
+        "building_cover": false,
+        "building_age": 0,
+        "systems_age": 0,
+        "sprinklered": false,
+        "coast_feet": 0,
+        "online_pct": 0,
+        "liquor_pct": 0
+      }
+    },
+    {
+      "from": "needs_answer has_prior_wc",
+      "to": "decline",
+      "carriers": [
+        "tarnsey"
+      ],
+      "regions": 3,
+      "example": {
+        "carrier": "tarnsey",
+        "line": "wc",
+        "state": "TX",
+        "class_code": "2022-236118",
+        "kind": "new_business",
+        "quoted_on": 2451545,
+        "effective_on": 2451545,
+        "revenue": 0,
+        "payroll": 5000001,
+        "employees": 0,
+        "power_units": 0,
+        "years_in_business": 0,
+        "years_owned": 0,
+        "owner_trade_years": 0,
+        "loss_count_3y": 0,
+        "loss_total_3y": 0,
+        "building_cover": false,
+        "building_age": 0,
+        "systems_age": 0,
+        "sprinklered": false,
+        "coast_feet": 0,
+        "online_pct": 0,
+        "liquor_pct": 0
+      }
+    }
+  ],
+  "regions": [
+    "carrier: tarnsey; line: wc; state: TX; class_code: anything but 2022-238160, 2022-484121, 2017-238160, 2017-484121, unknown; payroll: up to 1,500,000; has_prior_wc: false => decline (lapse_in_cover) becomes accept (within_appetite)",
+    "carrier: tarnsey; line: wc; state: TX; class_code: anything but 2022-238160, 2022-484121, 2017-238160, 2017-484121, unknown; payroll: up to 1,500,000; has_prior_wc: missing => needs_answer has_prior_wc (answer_missing) becomes accept (within_appetite)",
+    "carrier: tarnsey; line: wc; state: TX; class_code: anything but 2022-238160, 2022-484121, 2017-238160, 2017-484121, unknown; payroll: 1,500,001 to 5,000,000; has_prior_wc: false => decline (lapse_in_cover) becomes refer (payroll_needs_review)",
+    "carrier: tarnsey; line: wc; state: TX; class_code: anything but 2022-238160, 2022-484121, 2017-238160, 2017-484121, unknown; payroll: 1,500,001 to 5,000,000; has_prior_wc: missing => needs_answer has_prior_wc (answer_missing) becomes refer (payroll_needs_review)",
+    "carrier: tarnsey; line: wc; state: TX; class_code: anything but 2022-238160, 2022-484121, 2017-238160, 2017-484121, unknown; payroll: 5,000,001 or more; has_prior_wc: missing => needs_answer has_prior_wc (answer_missing) becomes decline (payroll_too_high)",
+    "carrier: tarnsey; line: wc; state: TX; class_code: 2022-238160, 2022-484121, 2017-238160, 2017-484121; payroll: any number; has_prior_wc: missing => needs_answer has_prior_wc (answer_missing) becomes decline (class_excluded)",
+    "carrier: tarnsey; line: wc; state: TX; class_code: unknown; payroll: up to 5,000,000; has_prior_wc: false => decline (lapse_in_cover) becomes refer (class_unknown)",
+    "carrier: tarnsey; line: wc; state: TX; class_code: unknown; payroll: up to 5,000,000; has_prior_wc: missing => needs_answer has_prior_wc (answer_missing) becomes refer (class_unknown)",
+    "carrier: tarnsey; line: wc; state: TX; class_code: unknown; payroll: 5,000,001 or more; has_prior_wc: missing => needs_answer has_prior_wc (answer_missing) becomes decline (payroll_too_high)"
+  ],
+  "reason_changes": 2,
+  "witness": {
+    "facts": {
+      "carrier": "tarnsey",
+      "line": "wc",
+      "state": "TX",
+      "class_code": "2022-236118",
+      "kind": "new_business",
+      "quoted_on": 2451545,
+      "effective_on": 2451545,
+      "revenue": 0,
+      "payroll": 0,
+      "employees": 0,
+      "power_units": 0,
+      "years_in_business": 0,
+      "years_owned": 0,
+      "owner_trade_years": 0,
+      "loss_count_3y": 0,
+      "loss_total_3y": 0,
+      "building_cover": false,
+      "building_age": 0,
+      "systems_age": 0,
+      "sprinklered": false,
+      "coast_feet": 0,
+      "online_pct": 0,
+      "liquor_pct": 0,
+      "has_prior_wc": false
+    },
+    "before": {
+      "outcome": "decline",
+      "field": null,
+      "reason": "lapse_in_cover"
+    },
+    "after": {
+      "outcome": "accept",
+      "field": null,
+      "reason": "within_appetite"
+    }
+  },
+  "paths": [
+    21140,
+    21047
+  ],
+  "leaves_replayed": 42187
+}

@@ -46,19 +46,23 @@ Neither reads the clock, the database, the environment or a global while it deci
 ## Prover (`prover/`, gem `underpin-prover`, standard library only)
 
 ```ruby
+require "underpin/prover"                   # "underpin/core" in the browser: no Prism, so pass `literals:`
 schema  = Underpin::Schema.define { enum :state, %i[CA FL]; integer :revenue, 0..1_000_000_000, missing: true; boolean :sprinklered, missing: true; valid { |f| ... } }
-tree    = Underpin::Trace.run(schema, budget: 200_000) { |facts| Appetite::Legacy.decide(facts) }
+tree    = Underpin::Isolated.run(schema) { |facts| Appetite::Legacy.decide(facts) }   # a certificate uses this one; Trace.run is for tests and the browser
 diagram = Underpin::Diagram.from(tree)
-result  = Underpin::Compare.call(old_diagram, new_diagram)   # result.equal?, result.witness, result.regions
+result  = Underpin::Compare.call(old_diagram, new_diagram)   # equal?, witness (.facts .old .new), regions, reason_changes
 Underpin::Bound.upper(mismatches:, requests:, alpha: 0.05)   # valid while it is watched after every request
 ```
 
 `Underpin::NotProvable` is an `Exception`, not a `StandardError`. It names the field, the operation and the line.
 
-## The certificate
+## The certificates (`proof/`)
 
-`reports/certificate.json`: `{ equal, checked_at, prover, schema, legacy_source, evaluator_source, rulebook, regions, leaves_replayed }`. All but `equal`, `checked_at`, `regions` and `leaves_replayed` are SHA-256
-values of the bytes they name; where a name stands for several files, of their bytes one after the other in the order of their paths. `evaluator_source` is `evaluator.rb` and `inputs.rb`. The switch recomputes them. One different hash means no proof.
+`ruby proof/certify.rb` traces both sides over the whole declared domain and writes `reports/certificate.json` (the legacy code against v01) and `reports/certificates/<rulebook id>.json` (each later version against the one before it, named
+in `before`): `{ equal, checked_at, prover, schema, legacy_source, evaluator_source, rulebook, before, summary, regions, reason_changes, witness, paths, leaves_replayed }`.
+
+The five names `prover`, `schema`, `legacy_source`, `evaluator_source` and `rulebook` are SHA-256 values of the bytes they name; where a name stands for several files, of their bytes one after the other in the order of their paths. The list of
+files is `Proof::FILES`. The switch computes them again. One different hash means no proof. `summary` is what a person reads before signing a change; the signature is for `regions`.
 
 ## Appetite service over HTTP
 

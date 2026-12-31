@@ -1,0 +1,96 @@
+{
+  "equal": false,
+  "checked_at": "2026-12-31T17:02:11Z",
+  "prover": "edb6e47d3d98ed792099d97ef9bdd1cd5e9f8caf1e931827a501ec719a891402",
+  "schema": "e03f786b3dd00fea04dc8b9ed2b68652636d1a69e7da1d4bfdece5a311f124e4",
+  "legacy_source": "bd4a714502a6541a86c2a8d5982a3b6393e709cea2e80cbd3bf7948df427a85d",
+  "evaluator_source": "c5cf942977b5ea13bc6cffb172026d8c91936040a7afbdc9d60b4100416aa080",
+  "rulebook": "8f8517e46cc2608cc046ac20c40db1131f707c7cd75d887b64fa47e68b9a80df",
+  "before": "a32b94124e0a272c386445ad318d831a37ac6b169851786c1cba15416e31638d",
+  "summary": [
+    {
+      "from": "accept",
+      "to": "decline",
+      "carriers": [
+        "velloway"
+      ],
+      "regions": 4,
+      "example": {
+        "carrier": "velloway",
+        "line": "bop",
+        "state": "FL",
+        "class_code": "2022-238210",
+        "kind": "new_business",
+        "quoted_on": 2461407,
+        "effective_on": 2461407,
+        "revenue": 5000000,
+        "payroll": 0,
+        "employees": 0,
+        "power_units": 0,
+        "years_in_business": 0,
+        "years_owned": 0,
+        "owner_trade_years": 0,
+        "loss_count_3y": 0,
+        "loss_total_3y": 0,
+        "building_cover": false,
+        "building_age": 0,
+        "systems_age": 0,
+        "sprinklered": false,
+        "coast_feet": 0,
+        "online_pct": 0,
+        "liquor_pct": 0,
+        "has_prior_wc": false
+      }
+    }
+  ],
+  "regions": [
+    "carrier: velloway; line: bop, gl; state: FL; class_code: 2022-238210, 2022-238220, 2022-238320, 2017-238210, 2017-238220, 2017-238320; quoted_on: 2,461,407 or more; revenue: 5,000,000; employees: up to 15 => accept (within_appetite) becomes decline (revenue_too_high)",
+    "carrier: velloway; line: bop, gl; state: FL; class_code: 2022-541110, 2022-541211, 2022-541511, 2022-541611, 2022-449210, 2022-455219, 2022-456110, 2022-458110, 2022-459999, 2022-513210, 2017-541110, 2017-541211, 2017-541511, 2017-541611, 2017-443141, 2017-443142, 2017-452319, 2017-446110, 2017-448110, 2017-448120, 2017-448130, 2017-448140, 2017-448150, 2017-448190, 2017-511210; quoted_on: 2,461,407 or more; revenue: 5,000,000; employees: up to 50 => accept (within_appetite) becomes decline (revenue_too_high)",
+    "carrier: velloway; line: bop, gl; state: anything but CA, FL; class_code: 2022-238210, 2022-238220, 2022-238320, 2017-238210, 2017-238220, 2017-238320; revenue: 5,000,000; employees: up to 15 => accept (within_appetite) becomes decline (revenue_too_high)",
+    "carrier: velloway; line: bop, gl; state: anything but CA, FL; class_code: 2022-541110, 2022-541211, 2022-541511, 2022-541611, 2022-449210, 2022-455219, 2022-456110, 2022-458110, 2022-459999, 2022-513210, 2017-541110, 2017-541211, 2017-541511, 2017-541611, 2017-443141, 2017-443142, 2017-452319, 2017-446110, 2017-448110, 2017-448120, 2017-448130, 2017-448140, 2017-448150, 2017-448190, 2017-511210; revenue: 5,000,000; employees: up to 50 => accept (within_appetite) becomes decline (revenue_too_high)"
+  ],
+  "reason_changes": 6,
+  "witness": {
+    "facts": {
+      "carrier": "velloway",
+      "line": "bop",
+      "state": "FL",
+      "class_code": "2022-238210",
+      "kind": "new_business",
+      "quoted_on": 2461407,
+      "effective_on": 2461407,
+      "revenue": 5000000,
+      "payroll": 0,
+      "employees": 0,
+      "power_units": 0,
+      "years_in_business": 0,
+      "years_owned": 0,
+      "owner_trade_years": 0,
+      "loss_count_3y": 0,
+      "loss_total_3y": 0,
+      "building_cover": false,
+      "building_age": 0,
+      "systems_age": 0,
+      "sprinklered": false,
+      "coast_feet": 0,
+      "online_pct": 0,
+      "liquor_pct": 0,
+      "has_prior_wc": false
+    },
+    "before": {
+      "outcome": "accept",
+      "field": null,
+      "reason": "within_appetite"
+    },
+    "after": {
+      "outcome": "decline",
+      "field": null,
+      "reason": "revenue_too_high"
+    }
+  },
+  "paths": [
+    23081,
+    23081
+  ],
+  "leaves_replayed": 46162
+}
