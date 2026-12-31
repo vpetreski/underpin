@@ -41,7 +41,7 @@ Appetite::Legacy.decide(facts)            # => Answer. The method inside the mon
 Appetite::Evaluator.new(rulebook).decide(facts)  # => Answer. The extracted service.
 ```
 
-Neither reads the clock, the database, the environment or a global while it decides.
+Neither reads the clock, the database, the environment or a global while it decides. `Appetite::Facts.derive` raises `Appetite::Facts::Invalid` for an applicant outside the domain; `.field` names the raw field.
 
 ## Prover (`prover/`, gem `underpin-prover`, standard library only)
 
@@ -69,7 +69,7 @@ what the person reads, the regions are what will happen.
 
 - `POST /v1/decisions` with `{ rulebook, facts }` answers `{ rulebook, outcome, field, reason, evaluator_source }`. An unknown rulebook id is `409`, never a guess. All 24 facts
   are sent, `null` for a missing one; anything else is `422`.
-- `GET /healthz`, `GET /readyz`.
+- `GET /healthz`: the process answers. `GET /readyz`: it can work. The monolith has both as well; it is ready without the appetite service, because then the legacy code answers.
 - The same image answers a Lambda event with the same body.
 
 ## Switch
@@ -93,6 +93,16 @@ the service. The check and the step are one transaction. `spec/` holds the model
   - The limit: a request without an answer is missing from the bound, and such requests may not be like the others.
 - **A decision is never turned away because of the switch.** If the switch moved during each of three tries, the legacy code decides while the switch is held.
 - **In the canary** the legacy answer wins a disagreement. In `service` the legacy code stands in when the service does not answer.
+
+## Settings
+
+| Process | Needs |
+|---|---|
+| all of the monolith | `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USER`, `DATABASE_PASSWORD`, `SECRET_KEY_BASE`, `APPETITE_URL` |
+| its web process | also `TOKEN_SIGNING_KEY`, `AGENTS_URL` |
+| migrations and `db:seed` | the user `underpin_owner`; every other process is `underpin_app`, which owns nothing. `db:seed` also `AGENT_SECRET` |
+| the switch commands | `OPERATOR`, `OPERATOR_PASSWORD` |
+| `agents/` | `AGENTS_URL` (the same value), `TOKEN_PUBLIC_KEY`, `AGENT_SECRET` |
 
 ## Results
 
