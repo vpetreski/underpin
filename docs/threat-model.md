@@ -16,7 +16,7 @@ Tests are in `monolith/test`, those marked A in `agents/test/agents_test.rb`.
 | **An agent gets more than it needs** | Scopes are what the person gave, the agency allows and the one tool needs. Asking for more is refused, not cut down | `access/token_exchange_test`, A `each_tool_gets_its_scopes`, `may_only_read` |
 | **An agent nobody named** | `may_act` names one agent, which proves itself with a secret. An agency can turn it off | `access/token_exchange_test`, A `only_the_agent_that_the_person_named` |
 | **An exchanged token is exchanged again** to live longer or go further | A token with `act` is refused, also one for the right audience | `access/token_exchange_test`, A `not_exchanged_again` |
-| **A token outlives its person** | Every use looks the session up. Signing out ends all of them at once | `doors/web_test`, A `after_the_person_signed_out` |
+| **A token outlives its person** | The exchange and every API call look the session up. Signing out ends all of them at once. The list of tools, the same for everybody, can still be read until the token runs out | `doors/web_test`, A `after_the_person_signed_out` |
 | **One agency reads another** | Row-level security, forced, for a role that owns nothing. No tenant set means no rows | `access/tenant_wall_test`, A `nothing_of_another_agency` |
 | **An order hidden in a business name** | The name is never given back to an agent. If it came in some other way, the agent still could not bind, approve or move the switch | A `an_instruction_in_a_business_name` |
 | **An agent invents an answer** and gets a wrong price | A missing answer is named with a question, and every description says to ask. This is a request, not a barrier: see below | A `a_missing_answer_is_named` |
