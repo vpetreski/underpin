@@ -46,7 +46,7 @@ assumed about the service, the operators, the prover or the traffic. `BackIsOpen
 
 ## The runs
 
-State counts are from a real run and are the same every time: each model has one worker. "Distinct" counts states that differ by more than the names of tenants, carriers, applications and operators; `Liveness` and
+State counts are from a real run and are the same every time: each model has one worker. So are the steps to a failure, except for `NoFallback`: its promise is about the future, and TLC may find another run each time. "Distinct" counts states that differ by more than the names of tenants, carriers, applications and operators; `Liveness` and
 `NoFallback` do not use that shortcut.
 
 | Holds | Tenants × carriers | Applications | Operators | Code, rulebooks, dates | Steps forward | Generated | Distinct | Depth |
@@ -54,7 +54,7 @@ State counts are from a real run and are the same every time: each model has one
 | `TwoOperators` | 1 × 1 | 1 | 2 | 2, 2, 2 | 4 | 2,537,169 | 391,332 | 30 |
 | `TwoApplications` | 1 × 1 | 2 | 1 | 1, 2, 2 | 3 | 1,743,912 | 270,166 | 30 |
 | `FourRoutes` | 2 × 2 | 1 | 2 | 1, 2, 1 | 3 | 1,570,760 | 236,008 | 23 |
-| `ProofKept` | 1 × 1 | 1 | 1 | 3, 2, 2 | 4 | 3,444,497 | 500,528 | 33 |
+| `ProofKept` | 1 × 1 | 1 | 1 | 3, 2, 2 | 4 | 3,444,497 | 500,528 | 34 |
 | `Liveness` | 1 × 1 | 1 | 1 | 2, 2, 2 | 4 | 455,487 | 79,634 | 27 |
 
 | Broken | The one change | TLC finds | Steps |
@@ -81,7 +81,7 @@ A model that cannot fail proves nothing, and neither does one in which nothing h
 
 ## What the model says about the contract
 
-The model follows `docs/contracts.md`, section "Switch". Where the page is silent, it had to choose.
+The model follows `docs/contracts.md`, section "Switch". Where the page was silent, it had to choose; for points 4, 6 and 7 the page has a rule now.
 
 1. **The lock guards the step, not what comes after it.** `RulebookAfterTheSwitch` is the contract as written, with no flaw added. The route is in `canary`, a rulebook that changes an answer is published, and the service gives
    that answer without a proof. New code does the same. `ProofKept` closes it: a step forward stores the proved versions next to the state, the service is asked for that rulebook, and an answer from any
@@ -89,11 +89,11 @@ The model follows `docs/contracts.md`, section "Switch". Where the page is silen
 2. **The first rulebook that changes an answer on purpose locks every route.** It can never get a certificate that says `equal`, and a rulebook holds the rules of all carriers. So from then on no tenant and no carrier can go
    forward (`AFixLocksEveryRoute`, checked in `TwoOperators`). So the contract has a second way: a signed list of the differences, on a route that is in `service` (`List`, `Sign`, `ChangeRules`).
 3. **A database transaction does not hold back a deployment.** The model lets the act and its check happen in one moment. Between reading the hashes and the commit, new code can still start. The kept proof of point 1 covers this too.
-4. **Answers on their way.** "Decided again" must include the answer that was asked for before the step back and arrives after it (`LateAnswerStored`). The contract does not say so.
+4. **Answers on their way.** "Decided again" must include the answer that was asked for before the step back and arrives after it (`LateAnswerStored`). The contract did not say so at first; now such an answer is thrown away.
 5. **A quote and a new date.** "Issued quotes keep their answer" and "a changed `effective_on` always means a new decision" meet when a quoted application changes its date. The model lets the date win: the quote is withdrawn.
    After the bind, the date no longer changes here.
-6. **The rulebook id of a legacy answer.** The old method reads no rulebook. The model stores none; the contract does not say what belongs there.
-7. **Old traffic and new code.** The contract does not say whether requests watched with an earlier evaluator still count. Here a new version of the code or of the rulebook starts the bound again.
+6. **The rulebook id of a legacy answer.** The old method reads no rulebook. The model stores none; the contract now says that such an answer is stored with the id of v01.
+7. **Old traffic and new code.** The contract did not say at first whether requests watched with an earlier evaluator still count; now a new evaluator starts at zero. Here a new version of the code or of the rulebook starts the bound again.
 
 8. **A signed list is about the rules only.** It is made with one version of the code on both sides, so it cannot show what that code itself changes. If the step takes the code along, answers change that are on no list
    (`EvaluatorNotCompared`). This hole was found by reading the Ruby code, because the model had no such step then. So the route keeps the code it was moved to.
